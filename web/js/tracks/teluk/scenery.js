@@ -60,6 +60,19 @@ function groundShade(m, half) {
   };
   m.customProgramCacheKey = () => key + 'shade'; return m;
 }
+/* The ground in the light look covers most of the screen, so it takes no lamps from three.js: the same
+   sun, still shadow and sky light are added here in one line. */
+function sunlit(m, half) {
+  const shaded = groundShade(m, half), f = shaded.onBeforeCompile, key = shaded.customProgramCacheKey();
+  const sunLight = new THREE.Color('#ffd091').multiplyScalar(4.5 / Math.PI), skyLight = new THREE.Color(0.62, 0.74, 0.92).multiplyScalar(0.9 / Math.PI);
+  m.onBeforeCompile = (s, r) => {
+    f.call(m, s, r); Object.assign(s.uniforms, { uLit: { value: sunLight }, uFill: { value: skyLight }, uTo: { value: SUN } });
+    const up = s.vertexShader.includes('varying vec3 vN2') ? 'normalize(vN2)' : 'vec3(0., 1., 0.)';
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uLit, uFill, uTo;')
+      .replace('#include <specularmap_fragment>', `diffuseColor.rgb *= uFill + uLit * max(dot(${up}, uTo), 0.) * texture2D(uShade, vGS).r;\n#include <specularmap_fragment>`);
+  };
+  m.customProgramCacheKey = () => key + 'sunlit'; return m;
+}
 
 export async function createScenery({ scene, renderer, q, progress, wait }) {
   const small = q !== 'high', HALFMAP = 122, time = { value: 0 }, lods = [], floors = [], shapes = [], hidden = [], textures = [];
@@ -74,7 +87,7 @@ export async function createScenery({ scene, renderer, q, progress, wait }) {
 
   const pair = (key, params, fn) => {
     const full = softSky(groundShade(hook(new THREE.MeshStandardMaterial(params), key, fn), HALFMAP));
-    swap.set(full, groundShade(hook(new THREE.MeshLambertMaterial(), key + '-light', fn), HALFMAP));
+    swap.set(full, sunlit(hook(new THREE.MeshBasicMaterial(), key + '-light', fn), HALFMAP));
     return full;
   };
   const plant = (o) => { const full = softSky(plantMaterial(o)); swap.set(full, plantMaterial({ ...o, light: true })); return full; };
