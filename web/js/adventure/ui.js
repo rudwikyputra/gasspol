@@ -146,7 +146,8 @@ export function createAdventureUI(root, { onPlay, onClose, onShop } = {}) {
   addEventListener('pointercancel', () => { grab = null; });
   const swallow = (e) => { e.stopPropagation(); e.preventDefault(); };
 
-  function showMap(p) {
+  function showMap(p, played) {
+    if (played) selected = played;
     const again = progress === p ? selected : null; progress = p;
     const raw = p.nextLevel(), next = (typeof raw === 'string' ? LEVELS.find((l) => l.id === raw) : raw) || null;
     $('.adv-total b').textContent = num(p.totalStars()); $('.adv-total').setAttribute('aria-label', `${num(p.totalStars())} bintang`);

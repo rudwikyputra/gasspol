@@ -39,7 +39,7 @@ const state = { driver: 'nara', kart: 'kancil', diff: 'normal', track: TRACKS[0]
 function restore(saved) {
   Object.assign(state, store.get('pilihan', {}), saved || {});
   state.driver = pickFrom(state.driver, DRIVERS.map((d) => d.id), 'nara'); state.kart = pickFrom(state.kart, ALL_KARTS.map((k) => k.id), 'kancil');
-  if (!career.driverUnlocked(state.driver)) state.driver = 'nara'; if (career.kartState(state.kart) !== 'owned') state.kart = 'kancil';
+  if (!joining) { if (!career.driverUnlocked(state.driver)) state.driver = 'nara'; if (career.kartState(state.kart) !== 'owned') state.kart = 'kancil'; } // friends joining keep their pick
   state.diff = pickFrom(state.diff, ['santai', 'normal', 'ngebut'], 'normal'); state.gfx = pickFrom(state.gfx, ['auto', 'ringan', 'tinggi'], 'auto');
   state.track = trackById(state.track).id;
 }
@@ -77,7 +77,7 @@ async function startGarage() {
   screen = 'garage'; $('select').hidden = false; sizeGarage();
   stage.setKart(state.kart, true); stage.view = 'badan'; stage.setDriver(state.driver, true); stage.setView('badan'); stage.setLook(career.look(state.driver, state.kart)); for (let i = 0; i < 30; i++) stage.frame(0.05);
   showPick(); showSound(); $('load').hidden = true; last = performance.now(); run(garageLoop);
-  for (const { id } of [...DRIVERS, ...ALL_KARTS.filter((k) => KARTS.some((x) => x.id === k.id) || career.kartState(k.id) === 'owned')]) {
+  for (const { id } of [...DRIVERS, ...rowKarts()]) {
     if (ready.has(id)) continue;
     await ensureModel(id); await new Promise((r) => setTimeout(r, 60));
   }
@@ -103,9 +103,10 @@ function showPick() {
   const lock = together() ? '' : lockedWhy();
   $('name').textContent = D.name; $('desc').textContent = lock || ABOUT[D.id]; $('who').classList.toggle('lock', !!lock); $('kname').textContent = NAME[state.kart];
   if (!joining) { $('go').textContent = lock ? 'Terkunci' : 'Balapan!'; $('go').disabled = !!lock; }
+  $('advbtn').hidden = together(); // the story is played alone: close the room first
   $('purse').textContent = `★ ${career.totalStars()} · ${career.coins()} koin`;
-  for (const b of document.querySelectorAll('#drivers [data-driver]')) b.classList.toggle('locked', !career.driverUnlocked(b.dataset.driver));
-  for (const b of document.querySelectorAll('#karts [data-kart]')) b.classList.toggle('locked', career.kartState(b.dataset.kart) !== 'owned');
+  for (const b of document.querySelectorAll('#drivers [data-driver]')) b.classList.toggle('locked', !together() && !career.driverUnlocked(b.dataset.driver));
+  for (const b of document.querySelectorAll('#karts [data-kart]')) b.classList.toggle('locked', !together() && career.kartState(b.dataset.kart) !== 'owned');
   const bar = (id, v, lo, hi) => { $(id).style.width = Math.round(Math.max(8, Math.min(100, 25 + (75 * (v - lo)) / (hi - lo)))) + '%'; };
   bar('s-top', K.top, 25.6, 27.4); bar('s-acc', K.accel, 1.2, 2.1); bar('s-turn', K.turn, 1.6, 1.85);
   for (const b of document.querySelectorAll('[data-driver]')) b.setAttribute('aria-pressed', b.dataset.driver === state.driver);
@@ -264,7 +265,7 @@ addEventListener('keydown', (e) => {
     if (!e.repeat) { if (['ShiftLeft', 'ShiftRight', 'KeyK'].includes(e.code)) tapTurbo = true; if (['KeyE', 'KeyX', 'KeyL', 'Enter'].includes(e.code)) { e.preventDefault(); tapItem = true; } }
     held.add(e.code);
   } else if (screen === 'garage' && !shop.open) {
-    const D = DRIVERS.map((d) => d.id), K = KARTS.map((k) => k.id), next = (l, id, n) => l[(l.indexOf(id) + n + l.length) % l.length];
+    const D = DRIVERS.map((d) => d.id), K = rowKarts().map((k) => k.id), next = (l, id, n) => l[(l.indexOf(id) + n + l.length) % l.length];
     const f = { ArrowRight: () => choose('driver', next(D, state.driver, 1)), ArrowLeft: () => choose('driver', next(D, state.driver, -1)), ArrowDown: () => choose('kart', next(K, state.kart, 1)), ArrowUp: () => choose('kart', next(K, state.kart, -1)) }[e.code];
     if (f) { e.preventDefault(); f(); }
   }
@@ -458,7 +459,7 @@ function raceLoop(now) {
   advance(dt); world.step(race, view, dt); world.draw();
   // an Adventure level is judged once, the moment it is decided, and saved right away
   if (level && !verdict) { verdict = judge(race, me); if (verdict) { reward = career.record(level, verdict); resultAt = race.time + 3; release(); } }
-  const r = race.racers[me]; audio.motor(r.v, !!r.drift, r.boost > 0 || r.joss > 0, true, r.cut === null && Math.abs(r.x) > 6.2);
+  const r = race.racers[me]; audio.motor(r.v, !!r.drift, r.boost > 0 || r.joss > 0, !(level && shownResult), r.cut === null && Math.abs(r.x) > 6.2);
   soundtrack(r);
   hud(dt); watchFrames(raw);
   fpsSum += raw; if (++fpsN >= 30) { $('fps').textContent = state.fps ? Math.round(fpsN / fpsSum) + ' fps' : ''; fpsSum = fpsN = 0; }
@@ -514,7 +515,7 @@ function showLobby() {
   if (link !== drawn) { drawn = link; const q = qrcode(0, 'M'); q.addData(link); q.make(); const n = q.getModuleCount(), k = 6, c = $('qr'), g = c.getContext('2d'); c.width = c.height = (n + 4) * k; g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.fillStyle = '#000'; for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (q.isDark(y, x)) g.fillRect((x + 2) * k, (y + 2) * k, k, k); }
   $('how').textContent = party.mode === 'stik' ? 'Scan pakai HP, HP-nya jadi stik. Balapannya tampil di layar ini (sampai 4 orang).' : 'Scan pakai HP atau buka link-nya, tiap orang main di perangkatnya sendiri. Layar ini ikut balapan.';
   const people = [...party.players.values()];
-  $('people').replaceChildren(...(party.mode === 'each' ? [{ name: 'Kamu (layar ini)', driver: state.driver, kart: state.kart }] : []).concat(people).map((p) => { const li = document.createElement('li'), dot = document.createElement('span'), who = document.createElement('span'), t = document.createElement('span'); dot.className = 'dot'; dot.style.background = COLOR[p.driver]; who.textContent = p.name; t.textContent = `${NAME[p.driver]} · ${NAME[p.kart]}`; li.append(dot, who, t); return li; }));
+  $('people').replaceChildren(...(party.mode === 'each' ? [{ name: 'Kamu (layar ini)', driver: state.driver, kart: pickNow().kart }] : []).concat(people).map((p) => { const li = document.createElement('li'), dot = document.createElement('span'), who = document.createElement('span'), t = document.createElement('span'); dot.className = 'dot'; dot.style.background = COLOR[p.driver]; who.textContent = p.name; t.textContent = `${NAME[p.driver]} · ${NAME[p.kart]}`; li.append(dot, who, t); return li; }));
   $('lobby-go').disabled = !people.length; $('lobby-go').textContent = people.length ? 'Mulai balapan' : 'Nunggu pemain';
 }
 async function joinRoom() {
@@ -542,9 +543,10 @@ async function joinRoom() {
 /* ---------- Adventure ---------- */
 let level = null, verdict = null, reward = null, resultAt = 0, freeWon = 0;
 const adv = createAdventureUI($('app'), { onPlay: playLevel, onClose: leaveMap, onShop: () => openShop(true) });
-function openMap() {
-  if (screen !== 'garage' && screen !== 'adventure') return;
-  closeSheets(); level = null; screen = 'adventure'; audio.song('menu'); adv.showMap(career);
+/* at: the level just played, so the map opens there */
+function openMap(at) {
+  if ((screen !== 'garage' && screen !== 'adventure') || together()) return;
+  closeSheets(); level = null; screen = 'adventure'; audio.song('menu'); adv.showMap(career, at);
 }
 function backToGarage() { screen = 'garage'; last = performance.now(); run(garageLoop); sizeGarage(); showPick(); }
 function leaveMap() { adv.hide(); backToGarage(); }
@@ -560,7 +562,7 @@ function finishLevel() {
   const card = () => adv.showResult({ level: lv, verdict: v, reward }, {
     onNext: next ? () => playLevel(next) : undefined,
     onRetry: () => startLevel(lv),
-    onMap: () => { toGarage(); openMap(); },
+    onMap: () => { toGarage(); openMap(lv); },
   });
   if (!v.passed) return card();
   adv.showStory([...lv.win, ...(chapter.levels.at(-1).id === lv.id ? chapter.outro : [])], card, { track: lv.track });
@@ -579,7 +581,7 @@ function openShop(fromMap) {
   if (screen !== 'garage' && screen !== 'adventure') return;
   closeSheets(); adv.hide(); shopFromMap = fromMap; shownKart = state.kart;
   if (screen !== 'garage') { screen = 'garage'; last = performance.now(); run(garageLoop); }
-  $('select').classList.add('shopping'); shop.show(); sizeGarage();
+  $('select').classList.add('shopping'); shop.show({ driver: state.driver, kart: state.kart }); sizeGarage();
 }
 function closeShop() {
   previewNo++; $('select').classList.remove('shopping'); renderTiles();
@@ -612,9 +614,10 @@ function openSheet(id) { closeSheets(); showSound(); $(id).hidden = false; $(id)
 for (const id of ['menu', 'tracksheet']) $(id).addEventListener('click', (e) => { if (e.target === $(id)) closeSheets(); });
 addEventListener('keydown', (e) => { if (e.code === 'Escape' && screen === 'garage') closeSheets(); });
 // shop karts join the row once they are yours
+function rowKarts() { return ALL_KARTS.filter((k) => KARTS.some((x) => x.id === k.id) || career.kartState(k.id) === 'owned'); }
 function renderTiles() {
   $('drivers').innerHTML = DRIVERS.map((d) => tile('driver', d)).join('');
-  $('karts').innerHTML = ALL_KARTS.filter((k) => KARTS.some((x) => x.id === k.id) || career.kartState(k.id) === 'owned').map((k) => tile('kart', k)).join('');
+  $('karts').innerHTML = rowKarts().map((k) => tile('kart', k)).join('');
   for (const id of ready) lit(id);
 }
 renderTiles();
@@ -639,7 +642,7 @@ document.addEventListener('click', (e) => {
   if (b.dataset.mode && hosting()) { party.mode = b.dataset.mode; showLobby(); }
   if (b.id === 'resume') setPause(false);
   if (b.id === 'pausebtn') setPause(true);
-  if (b.id === 'back' || b.id === 'back2') { const toMap = !!level; toGarage(); if (toMap) openMap(); }
+  if (b.id === 'back' || b.id === 'back2') { const lv = level; toGarage(); if (lv) openMap(lv); }
   if (b.dataset.set) {
     const key = b.dataset.set; state[key] = !state[key]; save(); showSound();
     if (key === 'sound') audio.setMuted(!state.sound); else if (key === 'music') audio.setMusic(state.music); else if (!state.fps) $('fps').textContent = '';

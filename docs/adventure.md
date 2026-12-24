@@ -52,6 +52,7 @@ Helm Hitam di lintasan = `{ id: 'baut', kart: 'badai', look: { hat: 'helm-hitam'
 - `describeGoal(level, rules)` → teks target untuk layar ("Finis 3 besar", "Di bawah 2:05", "Kumpulkan 20 koin").
 - `hudFor(race, me)` → `null` atau `{ label, value, ratio?, warn? }` untuk penunjuk mode di layar.
 - `timeTarget(rules, laps, pace)` → detik.
+Level `time` otomatis gagal 20 detik setelah target lewat.
 `judge` menghitung `hits` dari `racer.hits` (ditambah sim setiap kena item atau tumbang).
 
 ## Progres dan ekonomi (`web/js/adventure/progress.js`, `catalog.js`, murni)

@@ -2,6 +2,7 @@
 import { LAPS, PACE, SOUP_FULL } from '../sim.js';
 
 const DEFAULTS = { race: { place: 3 }, duel: { place: 1 }, time: { pace: 1 }, coins: { coins: 20 }, lava: { pace: 1 }, bakso: { soup: 30 }, chase: { bumps: 5 } };
+const LATE = 20; // seconds past the target before a time trial is called off
 const goalOf = ({ kind, goal }) => ({ ...DEFAULTS[kind], ...goal });
 const racerOf = (race, me) => (typeof me === 'number' ? race.racers[me] : me);
 const clamp01 = (v) => Math.min(1, Math.max(0, v));
@@ -33,10 +34,13 @@ const rate = (better, two, three) => (better >= three ? 3 : better >= two ? 2 : 
 /** null while the race is on, else the verdict for racer `me` (index or racer). */
 export function judge(race, me) {
   const r = racerOf(race, me), { over } = race, kind = race.mode?.kind || 'race', g = goalOf({ kind, goal: race.mode?.goal });
-  if (r.finished === null && !over) return null;
-  const time = r.finished ?? over.time, place = r.place, hits = r.hits, coins = r.coins ?? 0, soup = r.soup ?? null, bumps = race.thief?.hits ?? 0;
+  // once the clock ran out well ago a time trial is over too, or a player who stands still never gets a result
+  const late = kind === 'time' && r.finished === null && race.time > timeTarget(race.track, race.laps, g.pace) + LATE;
+  if (r.finished === null && !over && !late) return null;
+  const time = r.finished ?? over?.time ?? race.time, place = r.place, hits = r.hits, coins = r.coins ?? 0, soup = r.soup ?? null, bumps = race.thief?.hits ?? 0;
   const say = (passed, stars, why) => ({ passed, stars: passed ? stars : 0, why, time, place, coins, soup, hits, bumps });
   if (over && !over.win) return say(false, 0, { lahar: 'Yah, kesusul lahar.', tumpah: 'Kuahnya habis di jalan.', lolos: `Pencurinya lolos. Baru kena ${bumps} dari ${g.bumps} serudukan.` }[over.why]);
+  if (late) return say(false, 0, 'Waktunya udah habis.');
   switch (kind) {
     case 'time': {
       const target = timeTarget(race.track, race.laps, g.pace), left = target - time;

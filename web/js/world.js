@@ -143,6 +143,8 @@ function modeKit(scene, onTrack, height, spray, sparks) {
     }
     lava.visible = true;
     const P = lava.geometry.attributes.position, C = lava.geometry.attributes.color, s = race.lava.s;
+    // the sheet costs a fair bit of ground lookups, so it is reshaped every other frame
+    if (!((lava.userData.frame = (lava.userData.frame || 0) + 1) & 1)) return embers(r, s, dt, amount);
     ROWS.forEach(([back, tall], j) => {
       for (let i = 0; i < COLS; i++) {
         const x = (i / (COLS - 1) * 2 - 1) * WIDE, k = j * COLS + i, tongue = noise(x * 0.35 + 7, t * 0.5) * 2.2 * (j < 5 ? 1 : 0);
@@ -156,7 +158,10 @@ function modeKit(scene, onTrack, height, spray, sparks) {
       }
     });
     P.needsUpdate = C.needsUpdate = true;
-    // embers fly ahead of it, so it can be felt before it can be seen
+    embers(r, s, dt, amount);
+  }
+  // embers fly ahead of it, so it can be felt before it can be seen
+  function embers(r, s, dt, amount) {
     const gap = r.s - s; if (dt <= 0 || gap > 45) return;
     lava.userData.due = (lava.userData.due || 0) + dt * 110 * amount * (1 - smooth(6, 45, gap) * 0.8);
     while (lava.userData.due > 1) { lava.userData.due--; onTrack(s + rnd() * 2, (rnd() * 2 - 1) * 9, 0.8 + rnd() * 2, o); sparks.emit(o.p, v2.copy(o.t).multiplyScalar(Math.max(8, r.v) * (0.9 + rnd() * 0.7)).addScaledVector(o.r, (rnd() - 0.5) * 6).addScaledVector(o.u, 3 + rnd() * 5), 0.07 + rnd() * 0.08, rnd() > 0.4 ? [1, 0.38, 0.04] : [1, 0.75, 0.2], 0.7 + rnd() * 0.7); }
@@ -209,11 +214,13 @@ export async function createWorld(renderer, q = 'high', track, progress = () => 
     field.forEach((c) => scene.remove(c.r.group)); field = [];
     const humans = [].concat(players), main = humans[0];
     for (let i = 0; i < list.length; i++) {
-      const { id, kart, look } = list[i], full = !!Q.full && humans.length === 1 && i === main, key = `${id}|${kart}|${full}` + (look ? '|' + JSON.stringify(look) : '');
+      const { id, kart } = list[i], look = Object.keys(list[i].look || {}).length ? list[i].look : undefined, full = !!Q.full && humans.length === 1 && i === main, key = `${id}|${kart}|${full}` + (look ? '|' + JSON.stringify(look) : '');
       note(0.62 + (0.34 * i) / list.length, 'Memanggil para pembalap'); await wait();
       let r = cache.get(key); if (!r) { r = prepareRacer(await makeRacer(i, { id, kart, look, full, snow: S.racer.snow })); r.aura = aura(); r.group.add(r.aura); cache.set(key, r); }
       lookRacer(r, !!L.lite); scene.add(r.group); field.push({ r, f: {}, k: 0, em: 0, sp: 0, eye: V(), lastYaw: 0 });
     }
+    // dressed-up racers that aren't in this race give their memory back
+    for (const [key, r] of cache) if (key.includes('|{') && !field.some((c) => c.r === r)) { r.group.traverse((o) => { o.geometry?.dispose(); for (const m of [].concat(o.material || [])) m.dispose(); }); cache.delete(key); }
     rigs = humans.map((i, n) => ({ i, cam: n ? cam.clone() : cam, rect: null, yaw: 0, fresh: true, fade: 0, shake: 0, off: V(), tar: V() }));
     layout();
   }

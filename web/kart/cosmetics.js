@@ -192,11 +192,15 @@ export function patternShader(s, L) {
 }
 const col3 = (hex) => ({ value: new THREE.Color(hex) });
 function setPattern(m, pat, { box = [0, 1, 1, 99], low = -9, ref = 1, puff = 0 } = {}) {
-  if (!m.userData.look) { // hook once; later changes only swap the numbers below
-    m.userData.look = { pattern: null }; const base = m.onBeforeCompile, key = m.customProgramCacheKey;
-    m.onBeforeCompile = (s, r) => { base.call(m, s, r); if (m.userData.look.pattern) patternShader(s, m.userData.look); }; m.customProgramCacheKey = () => key.call(m) + '|' + (m.userData.look.pattern || '');
+  if (!m.userData.look) { // hook once. The uniform objects stay for good: three.js keeps hold of the ones it first compiled with
+    m.userData.look = { pattern: null, uC0: col3('#000000'), uC1: col3('#000000'), uC2: col3('#000000'), uGpBox: { value: new THREE.Vector4(0, 1, 1, 99) }, uGpLow: { value: -9 }, uGpRef: { value: 1 }, uPuff: { value: 0 } };
+    const base = m.onBeforeCompile, key = m.customProgramCacheKey;
+    m.onBeforeCompile = (s, r) => { base.call(m, s, r); const { pattern, ...u } = m.userData.look; Object.assign(s.uniforms, u); if (pattern) patternShader(s, m.userData.look); };
+    m.customProgramCacheKey = () => key.call(m) + '|' + (m.userData.look.pattern || '');
   }
-  Object.assign(m.userData.look, pat ? { pattern: pat[0], uC0: col3(pat[1]), uC1: col3(pat[2]), uC2: col3(pat[3]), uGpBox: { value: new THREE.Vector4(...box) }, uGpLow: { value: low }, uGpRef: { value: ref }, uPuff: { value: puff } } : { pattern: null }); m.needsUpdate = true;
+  const L = m.userData.look; L.pattern = pat ? pat[0] : null; // later changes only swap the numbers
+  if (pat) { L.uC0.value.set(pat[1]); L.uC1.value.set(pat[2]); L.uC2.value.set(pat[3]); L.uGpBox.value.set(...box); L.uGpLow.value = low; L.uGpRef.value = ref; L.uPuff.value = puff; }
+  m.needsUpdate = true;
 }
 /** how bright the cloth of a layer is where nothing shades it, so any colour can take its place */
 function brightness(g) { const c = g.attributes.color, a = []; for (let i = 0; i < c.count; i += 7) a.push((c.getX(i) + c.getY(i) + c.getZ(i)) / 3); a.sort((p, q) => p - q); return max(.02, a[a.length * .7 | 0]); }

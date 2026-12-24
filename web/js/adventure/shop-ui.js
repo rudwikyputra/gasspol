@@ -208,7 +208,8 @@ export function createShopUI(root, { progress, preview, onClose }) {
   // a picture that isn't there becomes the first letter of the name ("error" does not bubble, so listen on the way down)
   el.addEventListener('error', (e) => { if (e.target.tagName === 'IMG') e.target.remove(); }, true);
 
-  function show() {
+  function show(at) {
+    if (at) ({ driver, kart } = at); // start from what is picked in the garage
     if (!progress.driverUnlocked(driver)) driver = CATALOG.drivers.find((d) => progress.driverUnlocked(d.id)).id;
     if (!owned(kart)) kart = CATALOG.karts.find((k) => owned(k.id)).id;
     pick = undefined; open = true; el.hidden = false; refresh(); $(`#shop-tab-${tab}`).focus({ preventScroll: true });
