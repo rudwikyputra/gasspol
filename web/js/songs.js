@@ -56,6 +56,16 @@ export const SONGS = {
     bass: 'r . . . f . . . r . . o . . f .',
     drums: { kick: 'x.......x.x.....', snare: '....x.......x...', kendang: '..x..k....x.k.x.', hat: 'x.x.x.x.x.x.x.x.' },
   },
+  // Jakarta Malam: city pop over a dangdut kendang
+  jakarta: {
+    bpm: 126, root: 53, scale: MAJOR, lead: 'marimba', stab: '..x...x...x..x..',
+    A: { chords: [0, 5, 1, 4], melody: [
+      '7 . . 9 . . 11 . 9 . 7 . . . . .', '9 . . 7 . . 5 . 7 . 9 . . . . .', '8 . . 10 . . 12 . 10 . 8 . . . 7 .', '8 . 8 . 6 . 4 . . . 6 . 8 . . .'] },
+    B: { chords: [3, 4, 2, 5], melody: [
+      '10 . 10 10 . . 9 . 10 . 12 . . . . .', '11 . 11 11 . . 9 . 8 . 11 . . . . .', '9 . 11 . 13 . . . 11 . 9 . . . . .', '12 . . 9 . . 7 . . . 9 . 7 . 5 .'] },
+    bass: 'r . . r . . o . r . . f . . o .',
+    drums: { kick: 'x...x...x...x...', snare: '....x.......x...', kendang: '..x...k...x.x.k.', hat: '..x...x...x...x.' },
+  },
 };
 
 export const FORM = ['A', 'A', 'B', 'A'];
