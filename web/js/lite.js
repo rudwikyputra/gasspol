@@ -118,7 +118,7 @@ export function lookRacer(r, on) {
 }
 
 /* The sky and aurora photographed once, so the light look pays nothing for them. */
-function skyPicture(renderer, sky) {
+export function skyPicture(renderer, sky) {
   const rt = new THREE.WebGLCubeRenderTarget(512, { type: THREE.HalfFloatType }), cam = new THREE.CubeCamera(1, 6000, rt), stage = new THREE.Scene(), home = sky.parent, was = sky.position.clone(), tone = renderer.toneMapping;
   renderer.toneMapping = THREE.NoToneMapping; sky.position.set(0, 0, 0); stage.add(sky); cam.update(renderer, stage); home.add(sky); sky.position.copy(was); renderer.toneMapping = tone;
   return rt;

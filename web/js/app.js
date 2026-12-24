@@ -31,7 +31,7 @@ function restore(saved) {
   Object.assign(state, store.get('pilihan', {}), saved || {});
   state.driver = pickFrom(state.driver, DRIVERS.map((d) => d.id), 'nara'); state.kart = pickFrom(state.kart, KARTS.map((k) => k.id), 'kancil');
   state.diff = pickFrom(state.diff, ['santai', 'normal', 'ngebut'], 'normal'); state.gfx = pickFrom(state.gfx, ['auto', 'ringan', 'tinggi'], 'auto');
-  state.track = trackById(new URLSearchParams(location.search).get('lintasan') || state.track).id;
+  state.track = trackById(state.track).id;
 }
 const save = () => store.set('pilihan', { ...state });
 

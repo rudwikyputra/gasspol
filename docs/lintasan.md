@@ -18,6 +18,7 @@
 | `beam`, `fill` | `{color, power}` lampu depan, `{color, lite, full}` cahaya isian |
 | `bloom`, `tint` | `[kuat, radius, ambang]`, warna bayangan di tampilan penuh |
 | `itemLook` | opsional: `{box, edge, ball, mine}` warna peti dan item |
+| `filmic` | opsional: `false` kalau warna sudah jadi dan tidak perlu kurva film di tampilan penuh |
 | `racer` | `{snow}` salju menempel di kart atau tidak |
 | `setLevel(L)` | pasang tampilan ringan (`L.lite`) atau penuh |
 | `update(time, dt, kamera)`, `focus(titik, tick, L)`, `cull(pos, dir, cos, keep, reach)` | animasi, lampu dekat, buang yang tidak kelihatan |
