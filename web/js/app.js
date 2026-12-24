@@ -8,6 +8,7 @@ import * as audio from './audio.js';
 import { songFor } from './songs.js';
 import { touchPads, keepLandscape, goLandscape, local } from './controls.js';
 import { available } from './net.js';
+import { ITEM_NAMES } from './roster.js';
 import { createHost, createGuest } from './party.js';
 import qrcode from '../lib/qrcode.js';
 
@@ -19,7 +20,7 @@ const ABOUT = {
 };
 const COLOR = Object.fromEntries(DRIVERS.map((d) => [d.id, d.color]));
 let ITEM = {}, track = null; // the chosen track, and what its items are called
-function useTrack(id) { track = trackById(id); ITEM = { turbo: ['Turbo', '»'], ...track.items }; $('race').setAttribute('aria-label', 'Balapan kart di ' + track.name); }
+function useTrack(id) { track = trackById(id); ITEM = { turbo: ['Turbo', '»'], joss: ITEM_NAMES.joss, ...track.items }; $('race').setAttribute('aria-label', 'Balapan kart di ' + track.name); }
 
 /* ---------- saved choices ---------- */
 const store = {
@@ -167,9 +168,12 @@ async function startRace() {
   $('load').hidden = true; screen = 'race'; last = performance.now(); $('race').focus(); run(raceLoop);
 }
 
+/* What the picture needs of a racer; kept from step to step so frames can fall between two of them. */
+const spot = (r) => ({ s: r.s, x: r.x, psi: r.psi, yaw: r.yaw, cut: r.cut, cd: r.cd });
+
 function newRace() {
   race = createRace(track.rules, field, { difficulty: diffNow, seed: seedNow });
-  prev = race.racers.map((r) => ({ s: r.s, x: r.x, psi: r.psi, yaw: r.yaw })); view = prev.map((p) => ({ ...p })); slip = prev.map(() => ({ s: 0, x: 0, psi: 0 }));
+  prev = race.racers.map(spot); view = prev.map((p) => ({ ...p })); slip = prev.map(() => ({ s: 0, x: 0, psi: 0 }));
   acc = 0; paused = false; endAt = null; lapStart = 0; lapNow = 1; bestLap = store.get(lapKey(), null); shownResult = false; noteT = 0;
   Object.assign(ring, { sum: 0, n: 0, rest: 3, good: 0 }); release(); audio.song(null); cue.place = 0; cue.ready = false;
   $('note').textContent = ''; $('result').hidden = $('pause').hidden = true; setItem(null); world.reset();
@@ -246,6 +250,9 @@ function setItem(kind) { const b = $('item'); b.dataset.kind = kind || ''; $('it
 function react(e) {
   if (e.type === 'count') { note(String(e.n), 0.9, true); audio.sfx.count(); return; }
   if (e.type === 'go') { note('GAS!', 1, true); audio.sfx.go(); return; }
+  // things that happen to someone else but are yours to hear about
+  if (e.type === 'hit' && views.includes(e.from)) { audio.sfx.tag(); if (split()) tell(e.from, `Kena ${who(e.r)}!`); else if (e.from === me) note(`${who(e.r)} kena!`, 0.9); }
+  if (e.type === 'knock' && !views.includes(e.r) && views.includes(e.other)) audio.sfx.knock();
   if (!views.includes(e.r)) { if (e.type === 'finish' && race.racers[me].finished === null) note(who(e.r) + ' sudah finis'); return; }
   const say = (text, big) => { if (split()) tell(e.r, text); else note(text, big ? 3 : 0.9, big); };
   if (e.type === 'start') { say('Start mantap!'); audio.sfx.boost(2); }
@@ -255,7 +262,11 @@ function react(e) {
   else if (e.type === 'pickup') { if (!split()) setItem(e.item); audio.sfx.pickup(); }
   else if (e.type === 'throw') audio.sfx.throw();
   else if (e.type === 'drop') audio.sfx.drop();
-  else if (e.type === 'hit') { say(`Kena ${ITEM[e.by][0].toLowerCase()}!`); audio.sfx.hit(); world.bump(1, e.r); }
+  else if (e.type === 'hit') { say(e.by === 'joss' ? 'Ketabrak Extrajoss!' : `Kena ${ITEM[e.by][0].toLowerCase()}!`); audio.sfx.hit(); world.bump(1, e.r); }
+  else if (e.type === 'joss') { say('EXTRAJOSS!', true); audio.sfx.joss(); }
+  else if (e.type === 'smash') { audio.sfx.smash(); world.bump(0.4, e.r); }
+  else if (e.type === 'knock') { audio.sfx.knock(); world.bump(0.35, e.r); }
+  else if (e.type === 'shortcut') { say('Jalan pintas!'); audio.sfx.shortcut(); }
   else if (e.type === 'bump') { audio.sfx.bump(); world.bump(Math.min(0.8, e.force), e.r); }
   else if (e.type === 'finish') { say('FINIS!', true); if (race.racers[e.r].place <= 3) audio.sfx.win(); else audio.sfx.finish(); if (e.r === me && !split()) release(); }
 }
@@ -291,12 +302,15 @@ function drawMapBase() {
   mapXY = (x, z) => [S / 2 + (x - (x0 + x1) / 2) * k, S / 2 + (z - (z0 + z1) / 2) * k];
   mapBase.width = mapBase.height = $('map').width = $('map').height = S; const c = mapBase.getContext('2d'); c.lineJoin = c.lineCap = 'round';
   c.beginPath(); F.forEach((f, i) => { const [x, y] = mapXY(f.p.x, f.p.z); if (i) c.lineTo(x, y); else c.moveTo(x, y); }); c.closePath(); c.strokeStyle = '#041028d0'; c.lineWidth = 17; c.stroke(); c.strokeStyle = '#cfe8ff'; c.lineWidth = 8; c.stroke();
+  c.setLineDash([2, 9]); c.strokeStyle = '#ffd23f'; c.lineWidth = 5; // shortcuts
+  for (const cut of track.rules.cuts) { c.beginPath(); cut.F.forEach((f, i) => { const [x, y] = mapXY(f.p.x, f.p.z); if (i) c.lineTo(x, y); else c.moveTo(x, y); }); c.stroke(); }
+  c.setLineDash([]);
   const a = F[Math.round((track.rules.start / track.rules.len) * F.length) % F.length], [sx, sy] = mapXY(a.p.x, a.p.z); c.fillStyle = '#ffb45e'; c.fillRect(sx - 3, sy - 11, 6, 22);
 }
 function drawMap() {
   mapCtx.clearRect(0, 0, 240, 240); mapCtx.drawImage(mapBase, 0, 0);
   for (const r of [...race.racers].sort((a, b) => (views.includes(a.index) ? 1 : 0) - (views.includes(b.index) ? 1 : 0))) {
-    const F = track.F, len = track.rules.len, f = F[Math.floor((((r.s % len) + len) % len) / len * F.length) % F.length], [x, y] = mapXY(f.p.x + f.r.x * r.x, f.p.z + f.r.z * r.x), mine = views.includes(r.index);
+    const F = track.F, len = track.rules.len, on = r.cut === null ? null : track.rules.cuts[r.cut].onTrack(r.cd, r.x, 0, {}), f = on || F[Math.floor((((r.s % len) + len) % len) / len * F.length) % F.length], side = on ? 0 : r.x, [x, y] = mapXY(f.p.x + f.r.x * side, f.p.z + f.r.z * side), mine = views.includes(r.index);
     mapCtx.beginPath(); mapCtx.arc(x, y, mine ? 10 : 7, 0, 7); mapCtx.fillStyle = COLOR[r.id]; mapCtx.fill(); mapCtx.lineWidth = mine ? 4 : 2; mapCtx.strokeStyle = mine ? '#fff' : '#041028'; mapCtx.stroke();
   }
 }
@@ -360,13 +374,13 @@ function advance(dt) {
     const shown = view.map((v) => ({ ...v })), events = party.sync(race);
     if (events) {
       // the screen's word moved things a little; ease the picture there instead of jumping
-      race.racers.forEach((r, i) => { const s = slip[i], p = prev[i], a = acc / STEP; p.s = r.s - r.v * STEP; p.x = r.x; p.psi = r.psi; p.yaw = r.yaw; s.s = shown[i].s - (p.s + (r.s - p.s) * a); s.x = shown[i].x - r.x; s.psi = shown[i].psi - r.psi; if (Math.abs(s.s) > 8) s.s = s.x = s.psi = 0; });
+      race.racers.forEach((r, i) => { const s = slip[i], p = prev[i], a = acc / STEP, hop = shown[i].cut !== r.cut; p.s = r.s - r.v * STEP; p.x = r.x; p.psi = r.psi; p.yaw = r.yaw; p.cut = r.cut; p.cd = r.cd - (r.cut === null ? 0 : r.v * STEP); s.s = shown[i].s - (p.s + (r.s - p.s) * a); s.x = hop ? 0 : shown[i].x - r.x; s.psi = hop ? 0 : shown[i].psi - r.psi; if (Math.abs(s.s) > 8) s.s = s.x = s.psi = 0; });
       for (const e of events) react(e); lapWatch();
     }
   }
   acc += dt;
   while (acc >= STEP) {
-    race.racers.forEach((r, i) => { const p = prev[i]; p.s = r.s; p.x = r.x; p.psi = r.psi; p.yaw = r.yaw; });
+    race.racers.forEach((r, i) => Object.assign(prev[i], spot(r)));
     let inputs = {};
     if (guest()) inputs = party.input(readInput(STEP));
     else {
@@ -381,7 +395,13 @@ function advance(dt) {
     acc -= STEP;
   }
   const a = acc / STEP, fade = Math.exp(-dt * 10);
-  race.racers.forEach((r, i) => { const p = prev[i], v = view[i], s = slip[i]; s.s *= fade; s.x *= fade; s.psi *= fade; v.s = p.s + (r.s - p.s) * a + s.s; v.x = p.x + (r.x - p.x) * a + s.x; v.psi = p.psi + (r.psi - p.psi) * a + s.psi; v.yaw = p.yaw + Math.atan2(Math.sin(r.yaw - p.yaw), Math.cos(r.yaw - p.yaw)) * a; });
+  race.racers.forEach((r, i) => {
+    const p = prev[i], v = view[i], s = slip[i], hop = p.cut !== r.cut; // onto or off a shortcut: x and psi mean something else, so no blending
+    s.s *= fade; s.x *= fade; s.psi *= fade; if (hop) s.x = s.psi = 0;
+    v.cut = r.cut; v.cd = hop ? r.cd : p.cd + (r.cd - p.cd) * a;
+    v.s = (hop ? r.s : p.s + (r.s - p.s) * a) + s.s; v.x = (hop ? r.x : p.x + (r.x - p.x) * a) + s.x; v.psi = (hop ? r.psi : p.psi + (r.psi - p.psi) * a) + s.psi;
+    v.yaw = p.yaw + Math.atan2(Math.sin(r.yaw - p.yaw), Math.cos(r.yaw - p.yaw)) * a;
+  });
 }
 function raceLoop(now) {
   if (screen !== 'race') return;
@@ -391,7 +411,7 @@ function raceLoop(now) {
   if (paused) { audio.motor(0, false, false, false); world.step(race, view, 0); world.draw(); return; }
   const dt = Math.min(raw, 0.1);
   advance(dt); world.step(race, view, dt); world.draw();
-  const r = race.racers[me]; audio.motor(r.v, !!r.drift, r.boost > 0, true);
+  const r = race.racers[me]; audio.motor(r.v, !!r.drift, r.boost > 0 || r.joss > 0, true, r.cut === null && Math.abs(r.x) > 6.2);
   soundtrack(r);
   hud(dt); watchFrames(raw);
   fpsSum += raw; if (++fpsN >= 30) { $('fps').textContent = state.fps ? Math.round(fpsN / fpsSum) + ' fps' : ''; fpsSum = fpsN = 0; }
@@ -404,7 +424,7 @@ const cue = { place: 0, ready: false, at: 0 };
 function soundtrack(r) {
   if (shownResult) return;
   audio.song(race.time >= 0 ? songFor(track.id) : null);
-  audio.tempo(views.some((i) => race.racers[i].lap >= race.laps) ? 1.09 : 1);
+  audio.tempo((views.some((i) => race.racers[i].lap >= race.laps) ? 1.09 : 1) * (views.some((i) => race.racers[i].joss > 0) ? 1.18 : 1));
   if (split()) return;
   const ready = !!r.drift && !r.missed && r.chain < DRIFT.chain && r.charge >= DRIFT.zone;
   if (ready && !cue.ready) audio.sfx.ready();

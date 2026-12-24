@@ -1,5 +1,5 @@
 // Puncak Beku's centre line and everything measured along it. No DOM and no drawing: the race rules use this too.
-import { makePath } from './path.js';
+import { makePath, across } from './path.js';
 
 const P = [[-30, 6, 80], [28, 6, 82], [76, 8, 64], [93, 12, 20], [68, 17, -14], [86, 22, -52], [50, 26, -92], [-8, 26, -100], [-62, 23, -84], [-74, 19, -40], [-40, 15, -10], [-46, 11, 24], [-86, 8.5, 42], [-78, 6.5, 74]];
 const path = makePath(P);
@@ -10,4 +10,9 @@ export const TUNNEL = [nearestS(40, -96), nearestS(-34, -96)];
 export const BRIDGE = nearestS(-71, -58);
 
 export const START = nearestS(-2, 82);
-export const rules = path.rules({ start: START, pads: [[START + 46, 1.8], [TUNNEL[1] + 24, -1.6], [BRIDGE + 44, 0]], boxes: [95, 280, 545] });
+export const rules = {
+  ...path.rules({ start: START, pads: [[START + 46, 1.8], [TUNNEL[1] + 24, -1.6], [BRIDGE + 44, 0]], boxes: [95, 280, 545] }),
+  walls: [[TUNNEL[0] - 6, TUNNEL[1] + 6], [BRIDGE - 20, BRIDGE + 20]], // the tunnel and the bridge
+};
+// ground: the engine draws the lane on the terrain
+export const SHORTCUTS = [{ points: across(F, LEN, 485, 577), ground: true, color: 0x7fb8dd, trim: 0xe8f6ff }];

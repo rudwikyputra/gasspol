@@ -1,7 +1,8 @@
 // The island's ground, grown out of the road: beach, cliffs, the terraced hill and the lagoon.
 import * as THREE from 'three';
 import { rng } from '../../common.js';
-import { path, LAGOON } from './track.js';
+import track_, { path, LAGOON } from './track.js';
+import { nearCuts } from '../../path.js';
 
 export { rng };
 export const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -48,7 +49,9 @@ export function buildGround(track) {
     }
     const ld = Math.hypot(x - LAGOON.x, z - LAGOON.z); h = lerp(h, -3.4 + n2 * .8, smooth(LAGOON.r, LAGOON.r - 9, ld + 5 * (n2 - .5)));
     if (d < 8.2 && ld > LAGOON.r - 1) h = lerp(yr, h, smooth(6.9, 8.2, d));
-    H[j * W + i] = h; D[j * W + i] = d; IN[j * W + i] = inn ? 1 : 0; T[j * W + i] = tq;
+    // a shortcut is cut into the hill, and keeps trees and rocks off like the road does
+    const [cd, cy] = nearCuts(track_.rules.cuts, x, z); if (cd < 9 && d > 6.9) { h = lerp(cy - .16, h, smooth(4, 9, cd)); tq *= smooth(4, 9, cd); }
+    H[j * W + i] = h; D[j * W + i] = Math.min(d, cd + 1.5); IN[j * W + i] = inn ? 1 : 0; T[j * W + i] = tq;
   }
   const samp = A => (x, z) => { const u = Math.min(G - .001, Math.max(0, (x + c) / step)), v = Math.min(G - .001, Math.max(0, (z + c) / step)), i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j; return lerp(lerp(A[j * W + i], A[j * W + i + 1], a), lerp(A[(j + 1) * W + i], A[(j + 1) * W + i + 1], a), b); };
   return { SIZE, G, W, step, H, D, IN, T, height: samp(H), road: samp(D), inside: (x, z) => IN[Math.round((z + c) / step) * W + Math.round((x + c) / step)] === 1 };

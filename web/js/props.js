@@ -3,6 +3,8 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Reflector } from 'three/addons/objects/Reflector.js';
 import { clamp, lerp, smooth, noise, fbm, rng, dress, addLamp, glowAt, bakeGlow, tile, Scatter, paint, plain, U, LAMPS } from './common.js';
 import { F, N, LEN, HALF, LAKE, PEAK, START, TUNNEL, BRIDGE, SNOW, height, normalAt, trackInfo, onTrack, iceMat } from './land.js';
+import { rules } from './curve.js';
+import { nearCuts } from './path.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z), Y = V(0, 1, 0);
 const WARM = [1.0, 0.50, 0.17], CYAN = [0.16, 0.72, 1.0], ROSE = [1.0, 0.22, 0.42];
@@ -202,9 +204,9 @@ export function buildProps(scene, Q, land) {
 
   /* Forest and rocks. */
   { const lists = [[], [], []], rocks = [[], []], want = Q.trees; let g = 0, tries = 0;
-    while (g < want && tries++ < want * 14) { const a = R() * 6.283, r = 20 + R() ** 0.8 * 165, x = Math.cos(a) * r, z = Math.sin(a) * r; const [d] = trackInfo(x, z); if (d < 14.5 || d > 95) continue; if (fbm(x * 0.022 + 5, z * 0.022, 3) < -0.10 + (d > 45 ? 0.05 : -0.08)) continue; if (Math.hypot(x - LAKE.x, (z - LAKE.z) * 1.12) < LAKE.r + 7) continue; if (cabs.length && z > 90 && z < 120 && Math.abs(x) < 74) { if (z < 111) continue; } if (Math.hypot(x + 10, z - 61) < 9 || Math.hypot(x - 120, z - 44) < 9 || Math.hypot(x + 104, z - 34) < 9) continue;
+    while (g < want && tries++ < want * 14) { const a = R() * 6.283, r = 20 + R() ** 0.8 * 165, x = Math.cos(a) * r, z = Math.sin(a) * r; const [d] = trackInfo(x, z); if (d < 14.5 || d > 95 || nearCuts(rules.cuts, x, z)[0] < 9) continue; if (fbm(x * 0.022 + 5, z * 0.022, 3) < -0.10 + (d > 45 ? 0.05 : -0.08)) continue; if (Math.hypot(x - LAKE.x, (z - LAKE.z) * 1.12) < LAKE.r + 7) continue; if (cabs.length && z > 90 && z < 120 && Math.abs(x) < 74) { if (z < 111) continue; } if (Math.hypot(x + 10, z - 61) < 9 || Math.hypot(x - 120, z - 44) < 9 || Math.hypot(x + 104, z - 34) < 9) continue;
       const n = normalAt(x, z); if (n.y < 0.80) continue; const s = (0.62 + R() ** 1.6 * 1.0) * (d < 20 ? 0.8 : 1); lists[g % 3].push({ p: V(x, height(x, z) - 0.25, z), ry: R() * 6.28, s: V(s * (0.9 + R() * 0.25), s, s * (0.9 + R() * 0.25)), gy: 2.4, gk: 0.9 }); g++; }
-    for (let i = 0; i < 150; i++) { const f = F[(R() * N) | 0], sd = R() > 0.5 ? 1 : -1, p = f.p.clone().addScaledVector(f.r, sd * (13 + R() ** 2 * 26)); if (Math.hypot(p.x - LAKE.x, (p.z - LAKE.z) * 1.12) < LAKE.r - 2 || trackInfo(p.x, p.z)[0] < 12.5 || (p.z > 92 && Math.abs(p.x) < 74)) continue; p.y = height(p.x, p.z); const s = 0.5 + R() ** 3 * 2.8; rocks[i % 2].push({ p, ry: R() * 6, s: V(s, s * (0.7 + R() * 0.5), s), gy: 0.6 }); }
+    for (let i = 0; i < 150; i++) { const f = F[(R() * N) | 0], sd = R() > 0.5 ? 1 : -1, p = f.p.clone().addScaledVector(f.r, sd * (13 + R() ** 2 * 26)); if (Math.hypot(p.x - LAKE.x, (p.z - LAKE.z) * 1.12) < LAKE.r - 2 || trackInfo(p.x, p.z)[0] < 12.5 || nearCuts(rules.cuts, p.x, p.z)[0] < 8 || (p.z > 92 && Math.abs(p.x) < 74)) continue; p.y = height(p.x, p.z); const s = 0.5 + R() ** 3 * 2.8; rocks[i % 2].push({ p, ry: R() * 6, s: V(s, s * (0.7 + R() * 0.5), s), gy: 0.6 }); }
     const pm = solid({ fpars: SNOW, vert: '#ifdef USE_INSTANCING\n float sw=sin(uTime*1.1+instanceMatrix[3].x*.35+instanceMatrix[3].z*.2);transformed.x+=sw*.0022*position.y*position.y;\n#endif', color: 'float sn=smoothstep(.45,.7,diffuseColor.r);vec4 t=texture2D(uNoise,vWP.xz*.25+vWP.y*.31);diffuseColor.rgb*=.8+.35*t.g;rough_=.85;add_=sn*snowBody(N_,V_)*1.3+vec3(.02,.05,.09)*pow(1.-max(dot(N_,V_),0.),2.);' });
     const rm = solid({ bump: 1, fpars: SNOW, color: 'vec4 t=texture2D(uNoise,vWP.xz*.12+vWP.y*.17);float sn=smoothstep(.38,.62,N_.y+(t.r-.5)*.5);diffuseColor.rgb=mix(diffuseColor.rgb*(.6+t.g),vec3(.84,.91,1.),sn);rough_=mix(.55,.85,sn);N_=normalize(N_+(t.rga-.5)*.5);add_=sn*snowBody(N_,V_)+(1.-sn)*pow(1.-max(dot(N_,V_),0.),3.)*vec3(.05,.10,.16);' });
     queue.push(() => { [3, 14, 27].forEach((s, i) => spread(pine(s), pine(s, 1), pm, lists[i], { swap: 48, end: 260, reflect: 1 })); rocks.forEach((l, i) => spread(rock(i * 9 + 2), null, rm, l, { end: 90 })); }); }
