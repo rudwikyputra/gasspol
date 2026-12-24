@@ -101,7 +101,7 @@ canvas#garage{cursor:grab}canvas#garage:active{cursor:grabbing}
 #hud.pads>#keys,#hud.pads>#item,#hud.pads>#touch{display:none}
 /* lobby */
 .card.wide{width:min(620px,100%)}
-.invite{display:flex;gap:16px;align-items:center}
+.invite{display:flex;gap:16px;align-items:center}#route{text-align:left}
 #qr{width:min(190px,38cqw);height:auto;aspect-ratio:1;border-radius:12px;flex:none;image-rendering:pixelated}
 #code{font-size:44px;letter-spacing:.14em;line-height:1}
 #how{margin:6px 0;font-size:14px}#link{text-align:left;word-break:break-all;user-select:text;-webkit-user-select:text}
@@ -180,7 +180,7 @@ li.me{background:var(--lamp);color:#1d1030}
   <div class="card wide" role="dialog" aria-label="Main bareng">
     <h2>Main bareng</h2>
     <div class="line"><div class="seg" role="group" aria-label="Cara main"><button data-mode="stik">HP jadi stik</button><button data-mode="each">HP masing-masing</button></div></div>
-    <div class="invite"><canvas id="qr" aria-label="Kode QR untuk bergabung"></canvas><div><div id="code" class="lilita"></div><p id="how"></p><p id="link" class="small"></p></div></div>
+    <div class="invite"><canvas id="qr" aria-label="Kode QR untuk bergabung"></canvas><div><div id="code" class="lilita"></div><p id="how"></p><p id="link" class="small"></p><p id="route" class="small"></p></div></div>
     <ol id="people"></ol>
     <div class="line"><button id="lobby-go" class="primary" disabled>Nunggu pemain</button><button id="lobby-close">Tutup ruangan</button></div>
   </div>

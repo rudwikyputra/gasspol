@@ -109,7 +109,7 @@ function choose(key, v) {
 /* ---------- race ---------- */
 let renderer, world, building, race, me = 3, views = [3], prev = [], view = [], slip = [], acc = 0, paused = false, field = [];
 let party = null, server = null, start = null, seedNow = 1, diffNow = 'normal', endAt = null;
-const joining = new URLSearchParams(location.search).get('join'), split = () => views.length > 1;
+const joining = new URLSearchParams(location.search).get('join'), via = new URLSearchParams(location.search).get('via'), split = () => views.length > 1;
 const hosting = () => party?.role === 'host', guest = () => party?.role === 'guest';
 const ring = { sum: 0, n: 0, rest: 2, good: 0, ceil: 5, done: false };
 let lapStart = 0, lapNow = 1, bestLap = null, shownResult = false, fpsSum = 0, fpsN = 0, hudTick = 0, noteT = 0;
@@ -386,21 +386,22 @@ function raceLoop(now) {
 const pickNow = () => ({ driver: state.driver, kart: state.kart, name: store.get('nama', 'Tuan rumah'), karts: KARTS.map((k) => k.id), kartOf: (id) => DRIVERS.find((d) => d.id === id).kart });
 async function openLobby() {
   if (party) { party.refresh(); $('lobby').hidden = false; return showLobby(); }
-  try { party = await createHost({ onChange: showLobby, onClosed: () => { if (party) fail('Sambungan ke server putus. Muat ulang halaman ini.'); }, pick: pickNow }); }
-  catch { return fail('Server multiplayernya nggak bisa dihubungi. Muat ulang halaman ini.'); }
+  try { party = await createHost({ onChange: showLobby, onClosed: () => { if (party) fail('Sambungan multiplayernya putus. Muat ulang halaman ini.'); }, pick: pickNow }); }
+  catch { return fail('Ruangannya nggak bisa dibuat. Cek internet, lalu muat ulang halaman ini.'); }
   $('lobby').hidden = false; showLobby();
 }
 function closeParty() { party?.close(); party = null; $('lobby').hidden = true; }
 function inviteLink() {
   const here = new URL('.', location.href), local = /^(localhost|127\.|\[::1\])/.test(location.hostname);
   const base = local && server.lan[0] ? server.lan[0] + '/' : here.href;
-  return base + (party.mode === 'stik' ? 'stik.html?code=' : '?join=') + party.code;
+  return base + (party.mode === 'stik' ? 'stik.html?code=' : '?join=') + party.code + (party.route === 'p2p' ? '&via=p2p' : '');
 }
 let drawn = '';
 function showLobby() {
   if (!party || party.role !== 'host') return;
   for (const b of document.querySelectorAll('[data-mode]')) b.setAttribute('aria-pressed', b.dataset.mode === party.mode);
   const link = inviteLink(); $('code').textContent = party.code; $('link').textContent = link;
+  $('route').textContent = 'Jalur: ' + { server: 'server di laptop ini', relay: 'Cloudflare', p2p: 'langsung antar perangkat' }[party.route];
   if (link !== drawn) { drawn = link; const q = qrcode(0, 'M'); q.addData(link); q.make(); const n = q.getModuleCount(), k = 6, c = $('qr'), g = c.getContext('2d'); c.width = c.height = (n + 4) * k; g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.fillStyle = '#000'; for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (q.isDark(y, x)) g.fillRect((x + 2) * k, (y + 2) * k, k, k); }
   $('how').textContent = party.mode === 'stik' ? 'Scan pakai HP, HP-nya jadi stik. Balapannya tampil di layar ini (sampai 4 orang).' : 'Scan pakai HP atau buka link-nya, tiap orang main di perangkatnya sendiri. Layar ini ikut balapan.';
   const people = [...party.players.values()];
@@ -424,9 +425,9 @@ async function joinRoom() {
       onStart: (d) => { start = d; if (screen === 'race') screen = 'garage'; startRace(); },
       onPause: (v) => { paused = v; note(v ? 'Dijeda layar utama' : '', v ? 3600 : 0.01); if (!v) last = performance.now(); },
       onWait: () => { screen = 'garage'; start = null; paused = false; audio.motor(0, false, false, false); $('result').hidden = $('pause').hidden = $('hud').hidden = $('load').hidden = true; $('select').hidden = false; $('wait').hidden = false; waiting('Tunggu layar utama mulai lagi.'); sizeGarage(); last = performance.now(); run(garageLoop); },
-      onError: (why) => { if (why === 'stik') { location.replace('stik.html?code=' + encodeURIComponent(joining)); return; } leave(why === 'nocode' ? 'Kode ruangannya nggak ketemu. Scan ulang dari layar utama.' : why === 'full' ? 'Ruangannya udah penuh.' : 'Sambungan ke layar utama putus.'); },
-    });
-  } catch { leave('Server nggak bisa dihubungi. Cek Wi-Fi, lalu coba lagi.'); }
+      onError: (why) => { if (why === 'stik') { location.replace('stik.html?code=' + encodeURIComponent(joining) + (via ? '&via=p2p' : '')); return; } leave(why === 'nocode' ? 'Kode ruangannya nggak ketemu. Scan ulang dari layar utama.' : why === 'full' ? 'Ruangannya udah penuh.' : why === 'nolink' ? 'Nggak bisa nyambung ke layar utama. Coba satu Wi-Fi, lalu scan ulang.' : 'Sambungan ke layar utama putus.'); },
+    }, via);
+  } catch { leave('Nggak bisa nyambung. Cek internet atau Wi-Fi, lalu coba lagi.'); }
 }
 
 /* ---------- menus ---------- */

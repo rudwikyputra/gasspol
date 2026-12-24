@@ -19,3 +19,4 @@ Satu konsep, satu nama, di layar, kode, dan obrolan.
 | Stik | `stik`, `web/stik.html` | HP yang hanya mengirim tombol ke layar |
 | HP masing-masing | `each`, `guest` | Mode saat tiap pemain melihat balapan di perangkatnya sendiri |
 | Room | `rooms`, kode 4 huruf | Ruangan tempat layar dan HP tersambung |
+| Jalur | `route` | Cara tersambung: `server` (npm start), `relay` (Cloudflare), `p2p` (WebRTC) |

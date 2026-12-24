@@ -1,0 +1,16 @@
+# Cloudflare Workers, free plan. Deploy from this folder with: npx wrangler deploy
+name = "gasspol-relay"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+
+[vars]
+# web pages allowed to use the relay (comma separated)
+ALLOWED_ORIGINS = "https://rudwikyputra.github.io"
+
+[durable_objects]
+bindings = [{ name = "ROOMS", class_name = "Room" }]
+
+# the free plan only has SQLite-backed Durable Objects
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Room"]

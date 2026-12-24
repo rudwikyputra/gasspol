@@ -27,6 +27,13 @@ test('a phone joins a room by code and only talks to its own screen', () => {
   rooms.leave(screen); assert.equal(b.last().t, 'closed');
 });
 
+test('a relay that serves one code takes one screen', () => {
+  const rooms = createRooms(Math.random, 'ABCD'), screen = fake(), second = fake();
+  rooms.handle(screen, { t: 'host' }); assert.deepEqual(screen.last(), { t: 'hosted', code: 'ABCD' });
+  rooms.handle(second, { t: 'host' }); assert.deepEqual(second.last(), { t: 'error', why: 'taken' });
+  rooms.leave(screen); rooms.handle(second, { t: 'host' }); assert.equal(second.last().t, 'hosted');
+});
+
 test('a wrong code and a full room are refused', () => {
   const rooms = createRooms(), screen = fake(), stranger = fake();
   rooms.handle(stranger, { t: 'join', code: 'ZZZZ' }); assert.deepEqual(stranger.last(), { t: 'error', why: 'nocode' });

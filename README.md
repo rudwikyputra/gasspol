@@ -17,6 +17,16 @@ Tidak ada build step. Isi folder `web/` adalah game-nya; main sendiri bisa dari 
 3. Pilih **HP jadi stik** (balapan tampil di laptop) atau **HP masing-masing**, lalu scan QR-nya.
 4. Tekan **Mulai balapan** di laptop.
 
-Untuk main lewat internet, `server/server.js` perlu dipasang di server yang bisa diakses publik (lihat docs/adr/0004).
+## GitHub Pages
+
+Setiap merge ke `main` memasang folder `web/` ke GitHub Pages (Settings > Pages > Source: GitHub Actions). Di sana multiplayer jalan lewat WebRTC.
+
+Relay Cloudflare (opsional, plan gratis):
+
+1. `cd cloudflare && npx wrangler deploy` (diminta login Cloudflare di browser).
+2. Salin alamat `https://gasspol-relay.NAMA.workers.dev` yang muncul ke `web/js/config.js` sebagai `wss://...`.
+3. Commit dan merge.
+
+Kalau alamat halamannya bukan `https://rudwikyputra.github.io`, ubah `ALLOWED_ORIGINS` di `cloudflare/wrangler.toml`. Lihat docs/adr/0005.
 
 Dokumen: [CLAUDE.md](CLAUDE.md), [CONTEXT.md](CONTEXT.md), [docs/adr](docs/adr), [docs/coding-standards.md](docs/coding-standards.md).

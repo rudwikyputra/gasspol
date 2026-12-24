@@ -1,13 +1,15 @@
 // Who is in which room, and who may hear whom. No sockets here, so it can be tested on its own.
 // One screen (the host) runs the race. Everyone else talks only to the host; the server just passes messages on.
 
-export const MAX_PEERS = 8;
-export const MAX_ROOMS = 100;
-const LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ'; // no I or O, they look like 1 and 0
+import { MAX_PEERS, newCode } from '../web/js/codes.js';
 
-export function createRooms(random = Math.random) {
+export { MAX_PEERS };
+export const MAX_ROOMS = 100;
+
+/** only: the one code this relay serves (a Cloudflare room object); leave empty to hand out free codes */
+export function createRooms(random = Math.random, only = null) {
   const rooms = new Map(), member = new Map(); // code -> room, client -> {code, id}
-  const newCode = () => { for (;;) { const c = Array.from({ length: 4 }, () => LETTERS[Math.floor(random() * LETTERS.length)]).join(''); if (!rooms.has(c)) return c; } };
+  const freeCode = () => { for (;;) { const c = newCode(random); if (!rooms.has(c)) return c; } };
 
   function leave(client) {
     const m = member.get(client); if (!m) return; member.delete(client);
@@ -25,7 +27,8 @@ export function createRooms(random = Math.random) {
     if (msg.t === 'host') {
       if (m) return;
       if (rooms.size >= MAX_ROOMS) return client.send({ t: 'error', why: 'full' });
-      const code = newCode(); rooms.set(code, { host: client, peers: new Map(), next: 1 }); member.set(client, { code, id: 0 });
+      if (only && rooms.has(only)) return client.send({ t: 'error', why: 'taken' });
+      const code = only || freeCode(); rooms.set(code, { host: client, peers: new Map(), next: 1 }); member.set(client, { code, id: 0 });
       return client.send({ t: 'hosted', code });
     }
     if (msg.t === 'join') {

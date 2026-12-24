@@ -13,15 +13,23 @@ const store = {
 const params = new URLSearchParams(location.search);
 const saved = store.get('pilihan', {});
 const pick = { driver: saved.driver || 'nara', kart: saved.kart || 'kancil' };
-let link = null, code = (params.get('code') || '').toUpperCase(), racing = false, seq = 0, spun = false, you = null;
+const via = params.get('via');
+let link = null, code = (params.get('code') || '').toUpperCase(), racing = false, joined = false, seq = 0, spun = false, you = null, sentAt = 0, sentKeys = '', later = 0;
 
 const pads = touchPads(), touch = pads.state;
 function send() {
   if (!link || !racing) return;
+  sentAt = performance.now();
   link.send({ k: 'in', q: ++seq, s: Math.round(touch.steer * 100) / 100, g: +touch.gas, b: +touch.brake, d: +touch.drift, tc: touch.turbo, ic: touch.item });
 }
-pads.onChange(send);
-setInterval(send, 100); // so the screen knows this thumb is still here
+// buttons go at once; a moving stick at most 30 times a second
+pads.onChange(() => {
+  const keys = [touch.gas, touch.brake, touch.drift, touch.turbo, touch.item].join(), wait = 33 - (performance.now() - sentAt);
+  if (keys !== sentKeys || wait <= 0) { sentKeys = keys; send(); } else later ||= setTimeout(() => { later = 0; send(); }, wait);
+});
+// so the screen knows this phone is still here
+setInterval(() => { if (racing && performance.now() - sentAt > 200) send(); }, 250);
+setInterval(() => { if (joined && !racing) link?.send({ k: 'ping' }); }, 2000);
 
 function chips() {
   const one = (key, x) => `<button type="button" data-${key}="${x.id}" aria-pressed="${pick[key] === x.id}">${x.color ? `<i style="background:${x.color}"></i>` : ''}${x.name}</button>`;
@@ -35,7 +43,7 @@ function view(name) {
   if (name !== 'pad') { racing = false; pads.release(); $('paused').hidden = true; }
 }
 function end(text) {
-  link?.close(); link = null; view('join'); say(text);
+  link?.close(); link = null; joined = false; view('join'); say(text);
   $('go').hidden = false; $('go').textContent = 'Coba lagi'; $('codebox').hidden = false;
 }
 
@@ -46,18 +54,18 @@ async function join() {
   store.set('nama', name); goLandscape(); awake(); say('Menyambung…'); $('go').hidden = true;
   try {
     link = await connect((m) => {
-      if (m.t === 'joined') link.send({ k: 'hello', name, ...pick });
-      else if (m.t === 'error') end(m.why === 'nocode' ? 'Kodenya nggak ketemu. Cek lagi di layar utama.' : 'Ruangannya udah penuh.');
+      if (m.t === 'joined') { joined = true; link.send({ k: 'hello', name, ...pick }); }
+      else if (m.t === 'error') end(m.why === 'nocode' ? 'Kodenya nggak ketemu. Cek lagi di layar utama.' : m.why === 'full' ? 'Ruangannya udah penuh.' : 'Nggak bisa nyambung ke layar utama. Coba satu Wi-Fi.');
       else if (m.t === 'closed') end('Layar utama nutup ruangannya.');
       else if (m.t === 'msg' && m.d) hear(m.d);
-    }, () => end('Sambungan putus.'));
+    }, () => end('Sambungan putus.'), via);
     link.join(code);
-  } catch { end('Server nggak bisa dihubungi. Cek Wi-Fi.'); }
+  } catch { end('Nggak bisa nyambung. Cek internet atau Wi-Fi.'); }
 }
 
 function hear(d) {
   if (d.k === 'lobby') {
-    if (d.mode !== 'stik') return location.replace('./?join=' + encodeURIComponent(code));
+    if (d.mode !== 'stik') return location.replace('./?join=' + encodeURIComponent(code) + (via ? '&via=p2p' : ''));
     you = d.you; $('myname').disabled = true; pick.driver = you.driver; pick.kart = you.kart; chips(); $('codebox').hidden = true; $('go').hidden = true;
     say(d.racing ? 'Balapan lagi jalan. Kamu ikut di ronde berikutnya.' : `Masuk! ${d.players.length} pemain. Tunggu layar utama mulai.`);
   } else if (d.k === 'full') end('Ruangannya udah penuh.');
@@ -65,7 +73,7 @@ function hear(d) {
     racing = true; spun = false; view('pad'); $('hud').style.setProperty('--who', DRIVER_LIST.find((x) => x.id === you?.driver)?.color || '#dff1ff');
     $('who').textContent = you ? `${you.name} · ${DRIVER_LIST.find((x) => x.id === you.driver)?.name}` : '';
     $('place').textContent = $('lap').textContent = ''; $('news').textContent = 'Lihat layar utama'; goLandscape(); send();
-  } else if (d.k === 'hud' && racing) show(d);
+  } else if (d.k === 'huds' && racing) { if (you && d.by[you.id]) show(d.by[you.id]); }
   else if (d.k === 'pause') $('paused').hidden = !d.v;
   else if (d.k === 'wait') { view('join'); say('Masuk! Tunggu layar utama mulai lagi.'); }
 }
