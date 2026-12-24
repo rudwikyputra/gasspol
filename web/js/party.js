@@ -2,6 +2,7 @@
 // send it button presses from their phone ("stik"), or also draw the race on their own device ("each").
 import { connect } from './net.js';
 import { DRIVER_LIST } from './roster.js';
+import { trackById } from './tracks/index.js';
 import { stepRace, snapshot, restore, NO_INPUT } from './sim.js';
 
 export const HUMANS = { stik: 4, each: 6 };
@@ -82,6 +83,7 @@ export async function createHost({ onChange, onClosed, pick }) {
     /** grid order: bots in front, people at the back. views = the racers this screen follows. */
     begin(difficulty, seed) {
       const me = pick(), humans = [...players.values()];
+      const track = me.track, items = trackById(track).items;
       const used = new Set(humans.map((p) => p.driver)); if (mode === 'each') used.add(me.driver);
       const people = (mode === 'each' ? [{ id: me.driver, kart: me.kart, bot: false, name: me.name }] : []).concat(humans.map((p) => ({ id: p.driver, kart: p.kart, bot: false, name: p.name })));
       const bots = DRIVER_LIST.filter((d) => !used.has(d.id)).slice(0, 6 - people.length).map((d) => ({ id: d.id, kart: me.kartOf(d.id), bot: true }));
@@ -89,8 +91,8 @@ export async function createHost({ onChange, onClosed, pick }) {
       humans.forEach((p, i) => { p.index = first + offset + i; p.queue = []; p.last = NO_INPUT; p.ack = 0; p.idle = 0; p.seenT = p.tc; p.seenI = p.ic; });
       racing = true; events = []; gone = []; back = []; tick = 0;
       for (const p of parked.values()) p.index = -1;
-      if (mode === 'each') for (const p of humans) link.send({ k: 'start', field, difficulty, seed, you: p.index }, p.id);
-      else link.send({ k: 'go' });
+      if (mode === 'each') for (const p of humans) link.send({ k: 'start', field, difficulty, seed, track, you: p.index }, p.id);
+      else link.send({ k: 'go', items });
       return { field, views: mode === 'each' ? [first] : humans.map((p) => p.index) };
     },
     inputsFor,

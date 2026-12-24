@@ -89,5 +89,5 @@ export function buildSky(scene, renderer) {
   const moon = new THREE.DirectionalLight(new THREE.Color(0.62, 0.78, 1.0), 2.2);
   moon.position.copy(MOON).multiplyScalar(200); scene.add(moon, moon.target);
   scene.add(new THREE.HemisphereLight(new THREE.Color(0.20, 0.42, 0.62), new THREE.Color(0.10, 0.10, 0.26), 0.55));
-  return { sky, moon };
+  return { sky, moon, env: rt };
 }

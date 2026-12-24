@@ -6,6 +6,7 @@
 - `cloudflare/worker.js` memakai `server/rooms.js`; ubah aturan room di satu tempat. Jalur multiplayer: docs/adr/0005.
 - `web/js/sim.js` = semua aturan balapan. Tidak boleh menyentuh DOM atau three.js (docs/adr/0002).
 - Dua tampilan grafis, ringan dan penuh (docs/adr/0003). Setiap benda baru harus benar di keduanya.
+- Lintasan baru: docs/lintasan.md.
 - Nama dan istilah: CONTEXT.md. Aturan kode: docs/coding-standards.md.
 - Tulis ke pemilik repo dalam bahasa Indonesia yang sederhana. Teks di layar game berbahasa Indonesia.
 - Merge ke `main` selalu menunggu pemilik repo.

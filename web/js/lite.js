@@ -51,7 +51,9 @@ function roadMarks(mat) {
   mat.customProgramCacheKey = () => 'lite-road';
   return mat;
 }
-const colorCache = new Map();
+const colorCache = new Map(), shared = new Map();
+/** Forget what was made for the last track. */
+export const resetLite = () => { colorCache.clear(); shared.clear(); };
 function bake(geo, kind, mat) {
   const P = geo.attributes.position, key = P.uuid || (P.uuid = THREE.MathUtils.generateUUID());
   const id = kind + key; let col = colorCache.get(id);
@@ -82,7 +84,7 @@ function lampTint(mat) {
   mat.customProgramCacheKey = () => 'lite-glow';
   return mat;
 }
-const shared = new Map(), once = (k, f) => { let v = shared.get(k); if (!v) shared.set(k, (v = f())); return v; };
+const once = (k, f) => { let v = shared.get(k); if (!v) shared.set(k, (v = f())); return v; };
 function sceneryPair(mesh) {
   const mat = mesh.material, kind = mat.userData.kind;
   if (kind === 'lake') return { geo: mesh.geometry, mat: once('lake', () => new THREE.MeshBasicMaterial({ color: new THREE.Color(0.03, 0.115, 0.19) })) };
@@ -119,7 +121,7 @@ export function lookRacer(r, on) {
 function skyPicture(renderer, sky) {
   const rt = new THREE.WebGLCubeRenderTarget(512, { type: THREE.HalfFloatType }), cam = new THREE.CubeCamera(1, 6000, rt), stage = new THREE.Scene(), home = sky.parent, was = sky.position.clone(), tone = renderer.toneMapping;
   renderer.toneMapping = THREE.NoToneMapping; sky.position.set(0, 0, 0); stage.add(sky); cam.update(renderer, stage); home.add(sky); sky.position.copy(was); renderer.toneMapping = tone;
-  return rt.texture;
+  return rt;
 }
 
 export function createLite(renderer, scene, { sky }) {
@@ -131,13 +133,14 @@ export function createLite(renderer, scene, { sky }) {
   }
   return {
     get on() { return on; },
+    dispose() { picture?.dispose(); },
     set(v, reach = 1) {
       if (!swaps) collect();
       if (v && !picture) picture = skyPicture(renderer, sky);
       if (!env) env = scene.environment;
       on = v;
       for (const s of swaps) { s.m.geometry = v ? s.geo : s.fullGeo; s.m.material = v ? s.mat : s.fullMat; }
-      sky.visible = !v; scene.background = v ? picture : null; scene.environment = v ? null : env;
+      sky.visible = !v; scene.background = v ? picture.texture : null; scene.environment = v ? null : env;
       scene.fog = v ? FOG : thick; FOG.far = 150 + 190 * reach;
       renderer.toneMapping = v ? THREE.ACESFilmicToneMapping : THREE.NoToneMapping; renderer.toneMappingExposure = v ? 0.74 : 1;
     },

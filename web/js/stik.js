@@ -63,6 +63,7 @@ async function join() {
   } catch { end('Nggak bisa nyambung. Cek internet atau Wi-Fi.'); }
 }
 
+let names = ITEM_NAMES; // the track on the screen may call its items something else
 function hear(d) {
   if (d.k === 'lobby') {
     if (d.mode !== 'stik') return location.replace('./?join=' + encodeURIComponent(code) + (via ? '&via=p2p' : ''));
@@ -70,7 +71,7 @@ function hear(d) {
     say(d.racing ? 'Balapan lagi jalan. Kamu ikut di ronde berikutnya.' : `Masuk! ${d.players.length} pemain. Tunggu layar utama mulai.`);
   } else if (d.k === 'full') end('Ruangannya udah penuh.');
   else if (d.k === 'go') {
-    racing = true; spun = false; view('pad'); $('hud').style.setProperty('--who', DRIVER_LIST.find((x) => x.id === you?.driver)?.color || '#dff1ff');
+    racing = true; spun = false; names = { ...ITEM_NAMES, ...d.items }; view('pad'); $('hud').style.setProperty('--who', DRIVER_LIST.find((x) => x.id === you?.driver)?.color || '#dff1ff');
     $('who').textContent = you ? `${you.name} · ${DRIVER_LIST.find((x) => x.id === you.driver)?.name}` : '';
     $('place').textContent = $('lap').textContent = ''; $('news').textContent = 'Lihat layar utama'; goLandscape(); send();
   } else if (d.k === 'huds' && racing) { if (you && d.by[you.id]) show(d.by[you.id]); }
@@ -82,7 +83,7 @@ function show(h) {
   $('place').textContent = `${h.place}/${h.of}`;
   $('lap').textContent = h.done ? '' : `Lap ${h.lap}/${h.laps}`;
   $('news').textContent = h.done ? `Finis ke-${h.place}!` : h.time < 0 ? 'Siap-siap…' : h.spin ? 'Kena!' : '';
-  const item = h.item ? ITEM_NAMES[h.item] : null, b = $('t-item');
+  const item = h.item ? names[h.item] : null, b = $('t-item');
   b.dataset.kind = h.item || ''; $('t-item-icon').textContent = item ? item[1] : ''; $('t-item-name').textContent = item ? item[0] : 'Kosong';
   const m = $('meter'); m.hidden = !h.drift; if (h.drift) { m.firstElementChild.style.width = Math.min(100, h.charge * 100) + '%'; m.dataset.state = !h.ready ? 'off' : h.charge >= DRIFT.zone ? 'ready' : 'fill'; }
   if (h.spin && !spun) navigator.vibrate?.(250);

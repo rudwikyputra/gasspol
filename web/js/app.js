@@ -3,8 +3,7 @@ import * as THREE from 'three';
 import { Stage, DRIVERS, KARTS } from '../kart/stage.js';
 import { unpack, canUnpack } from '../kart/baked.js';
 import { createRace, stepRace, results, progress, STEP, LAPS, DRIFT, KART_STATS } from './sim.js';
-import { track } from './track.js';
-import { F } from './curve.js';
+import { TRACKS, trackById } from './tracks/index.js';
 import * as audio from './audio.js';
 import { touchPads, keepLandscape, goLandscape, local } from './controls.js';
 import { available } from './net.js';
@@ -18,7 +17,8 @@ const ABOUT = {
   nara: 'Montir termuda di garasi ini.', bimo: 'Badak jawa yang paling kalem, sampai ada yang nyenggol.', kelip: 'Tarsius yang jarang tidur.', rangga: 'Rangkong yang sayang banget sama jaketnya.', baut: 'Robot rakitan dari penanak nasi dan TV bekas.', guri: 'Gurita dengan delapan lengan buat satu setir.',
 };
 const COLOR = Object.fromEntries(DRIVERS.map((d) => [d.id, d.color]));
-const ITEM = { turbo: ['Turbo', '»'], bola: ['Bola salju', '●'], ranjau: ['Ranjau es', '▲'] };
+let ITEM = {}, track = null; // the chosen track, and what its items are called
+function useTrack(id) { track = trackById(id); ITEM = { turbo: ['Turbo', '»'], ...track.items }; $('race').setAttribute('aria-label', 'Balapan kart di ' + track.name); }
 
 /* ---------- saved choices ---------- */
 const store = {
@@ -26,11 +26,12 @@ const store = {
   set(k, v) { try { localStorage.setItem('kart-es:' + k, JSON.stringify(v)); } catch { /* private mode */ } },
 };
 const pickFrom = (v, list, d) => (list.includes(v) ? v : d);
-const state = { driver: 'nara', kart: 'kancil', diff: 'normal', gfx: 'auto', sound: true, fps: true };
+const state = { driver: 'nara', kart: 'kancil', diff: 'normal', track: TRACKS[0].id, gfx: 'auto', sound: true, fps: true };
 function restore(saved) {
   Object.assign(state, store.get('pilihan', {}), saved || {});
   state.driver = pickFrom(state.driver, DRIVERS.map((d) => d.id), 'nara'); state.kart = pickFrom(state.kart, KARTS.map((k) => k.id), 'kancil');
   state.diff = pickFrom(state.diff, ['santai', 'normal', 'ngebut'], 'normal'); state.gfx = pickFrom(state.gfx, ['auto', 'ringan', 'tinggi'], 'auto');
+  state.track = trackById(new URLSearchParams(location.search).get('lintasan') || state.track).id;
 }
 const save = () => store.set('pilihan', { ...state });
 
@@ -96,11 +97,12 @@ function showPick() {
   for (const b of document.querySelectorAll('[data-kart]')) b.setAttribute('aria-pressed', b.dataset.kart === state.kart);
   for (const b of document.querySelectorAll('[data-diff]')) b.setAttribute('aria-pressed', b.dataset.diff === state.diff);
   for (const b of document.querySelectorAll('[data-gfx]')) b.setAttribute('aria-pressed', b.dataset.gfx === state.gfx);
+  for (const b of document.querySelectorAll('[data-track]')) b.setAttribute('aria-pressed', b.dataset.track === state.track);
 }
 function choose(key, v) {
   if (guest()) return;
   if ((key === 'driver' || key === 'kart') && !ready.has(v)) return;
-  state[key] = v; save();
+  state[key] = v; save(); if (key === 'track') useTrack(v);
   if (stage && key === 'driver') { stage.setDriver(v); if (stage.view === 'kart') stage.setView('badan'); }
   if (stage && key === 'kart') { stage.setKart(v); stage.setView('kart'); }
   showPick();
@@ -121,13 +123,26 @@ function softwareGL(r) {
 const RANGE = { auto: [0, 5], ringan: [0, 2], tinggi: [4, 5] }; // detail levels each choice may use
 
 async function buildWorld() {
-  const canvas = $('race');
-  renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-  canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); fail('Grafiknya berhenti. Muat ulang halaman ini.'); });
+  if (!renderer) {
+    const canvas = $('race');
+    renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+    canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); fail('Grafiknya berhenti. Muat ulang halaman ini.'); });
+  }
   const { createWorld } = await import('./world.js');
   const weak = (navigator.hardwareConcurrency || 4) <= 2 || state.gfx === 'ringan' || softwareGL(renderer);
   const q = weak ? 'low' : coarse || Math.min($('app').clientWidth, $('app').clientHeight) < 500 ? 'mid' : 'high';
-  world = await createWorld(renderer, q, track.boxes, loading);
+  world = await createWorld(renderer, q, track, loading);
+}
+/* The 3D world is built for one track; picking another one frees it and builds anew on the same canvas. */
+let built = null;
+async function loadTrack(id) {
+  useTrack(id);
+  if (built !== track.id) {
+    built = track.id; const old = building;
+    building = (async () => { await old?.catch(() => {}); world?.dispose(); world = null; await buildWorld(); })();
+    drawMapBase();
+  }
+  await building;
 }
 
 async function startRace() {
@@ -138,7 +153,7 @@ async function startRace() {
   screen = 'building'; $('result').hidden = $('pause').hidden = $('lobby').hidden = $('wait').hidden = true; $('select').hidden = true;
   $('load').hidden = false; loading(0.02, 'Menyiapkan lintasan');
   try {
-    await (building ||= buildWorld());
+    await loadTrack(guest() ? start.track : state.track);
     if (guest()) { ({ field, seed: seedNow, difficulty: diffNow } = start); views = [start.you]; }
     else if (hosting()) { seedNow = (Math.random() * 1e9) | 0; diffNow = state.diff; ({ field, views } = party.begin(diffNow, seedNow)); }
     else {
@@ -151,14 +166,14 @@ async function startRace() {
     $('hud').hidden = false; newRace(); fit(); buildSplit();
     loading(0.97, 'Menghangatkan mesin');
     world.step(race, view, STEP); await world.warm(); tune();
-  } catch (e) { console.error(e); building = null; return fail('Balapannya gagal dimuat. Cek koneksi, lalu muat ulang halaman ini.'); }
+  } catch (e) { console.error(e); building = null; built = null; return fail('Balapannya gagal dimuat. Cek koneksi, lalu muat ulang halaman ini.'); }
   $('load').hidden = true; screen = 'race'; last = performance.now(); $('race').focus(); run(raceLoop);
 }
 
 function newRace() {
-  race = createRace(track, field, { difficulty: diffNow, seed: seedNow });
+  race = createRace(track.rules, field, { difficulty: diffNow, seed: seedNow });
   prev = race.racers.map((r) => ({ s: r.s, x: r.x, psi: r.psi, yaw: r.yaw })); view = prev.map((p) => ({ ...p })); slip = prev.map(() => ({ s: 0, x: 0, psi: 0 }));
-  acc = 0; paused = false; endAt = null; lapStart = 0; lapNow = 1; bestLap = store.get('lap-terbaik', null); shownResult = false; noteT = 0;
+  acc = 0; paused = false; endAt = null; lapStart = 0; lapNow = 1; bestLap = store.get(lapKey(), null); shownResult = false; noteT = 0;
   Object.assign(ring, { sum: 0, n: 0, rest: 3, good: 0 }); release();
   $('note').textContent = ''; $('result').hidden = $('pause').hidden = true; setItem(null); world.reset();
 }
@@ -243,10 +258,11 @@ function react(e) {
   else if (e.type === 'pickup') { if (!split()) setItem(e.item); audio.sfx.pickup(); }
   else if (e.type === 'throw') audio.sfx.throw();
   else if (e.type === 'drop') audio.sfx.drop();
-  else if (e.type === 'hit') { say(e.by === 'bola' ? 'Kena bola salju!' : 'Kena ranjau es!'); audio.sfx.hit(); world.bump(1, e.r); }
+  else if (e.type === 'hit') { say(`Kena ${ITEM[e.by][0].toLowerCase()}!`); audio.sfx.hit(); world.bump(1, e.r); }
   else if (e.type === 'bump') { audio.sfx.bump(); world.bump(Math.min(0.8, e.force), e.r); }
   else if (e.type === 'finish') { say('FINIS!', true); audio.sfx.finish(); if (e.r === me && !split()) release(); }
 }
+const lapKey = () => (track.id === 'beku' ? 'lap-terbaik' : 'lap-terbaik:' + track.id);
 const who = (i) => field[i].name ? `${field[i].name} (${NAME[field[i].id]})` : NAME[field[i].id];
 
 /* One small dashboard per player when the screen is shared. */
@@ -273,16 +289,17 @@ function splitHud(dt) {
 
 const mapBase = document.createElement('canvas'), mapCtx = $('map').getContext('2d');
 let mapXY;
-{ const xs = F.map((f) => f.p.x), zs = F.map((f) => f.p.z), x0 = Math.min(...xs), x1 = Math.max(...xs), z0 = Math.min(...zs), z1 = Math.max(...zs), S = 240, k = (S - 24) / Math.max(x1 - x0, z1 - z0);
+function drawMapBase() {
+  const F = track.F, xs = F.map((f) => f.p.x), zs = F.map((f) => f.p.z), x0 = Math.min(...xs), x1 = Math.max(...xs), z0 = Math.min(...zs), z1 = Math.max(...zs), S = 240, k = (S - 24) / Math.max(x1 - x0, z1 - z0);
   mapXY = (x, z) => [S / 2 + (x - (x0 + x1) / 2) * k, S / 2 + (z - (z0 + z1) / 2) * k];
   mapBase.width = mapBase.height = $('map').width = $('map').height = S; const c = mapBase.getContext('2d'); c.lineJoin = c.lineCap = 'round';
   c.beginPath(); F.forEach((f, i) => { const [x, y] = mapXY(f.p.x, f.p.z); if (i) c.lineTo(x, y); else c.moveTo(x, y); }); c.closePath(); c.strokeStyle = '#041028d0'; c.lineWidth = 17; c.stroke(); c.strokeStyle = '#cfe8ff'; c.lineWidth = 8; c.stroke();
-  const a = F[Math.round((track.start / track.len) * F.length) % F.length], [sx, sy] = mapXY(a.p.x, a.p.z); c.fillStyle = '#ffb45e'; c.fillRect(sx - 3, sy - 11, 6, 22);
+  const a = F[Math.round((track.rules.start / track.rules.len) * F.length) % F.length], [sx, sy] = mapXY(a.p.x, a.p.z); c.fillStyle = '#ffb45e'; c.fillRect(sx - 3, sy - 11, 6, 22);
 }
 function drawMap() {
   mapCtx.clearRect(0, 0, 240, 240); mapCtx.drawImage(mapBase, 0, 0);
   for (const r of [...race.racers].sort((a, b) => (views.includes(a.index) ? 1 : 0) - (views.includes(b.index) ? 1 : 0))) {
-    const f = F[Math.floor((((r.s % track.len) + track.len) % track.len) / track.len * F.length) % F.length], [x, y] = mapXY(f.p.x + f.r.x * r.x, f.p.z + f.r.z * r.x), mine = views.includes(r.index);
+    const F = track.F, len = track.rules.len, f = F[Math.floor((((r.s % len) + len) % len) / len * F.length) % F.length], [x, y] = mapXY(f.p.x + f.r.x * r.x, f.p.z + f.r.z * r.x), mine = views.includes(r.index);
     mapCtx.beginPath(); mapCtx.arc(x, y, mine ? 10 : 7, 0, 7); mapCtx.fillStyle = COLOR[r.id]; mapCtx.fill(); mapCtx.lineWidth = mine ? 4 : 2; mapCtx.strokeStyle = mine ? '#fff' : '#041028'; mapCtx.stroke();
   }
 }
@@ -306,10 +323,10 @@ function hud(dt) {
 }
 function lapWatch() {
   const r = race.racers[me]; if (race.time < 0 || split()) return;
-  const done = Math.floor(progress(race, r) / track.len);
+  const done = Math.floor(progress(race, r) / track.rules.len);
   if (done >= lapNow && lapNow <= LAPS) {
     const t = race.time - lapStart; lapStart = race.time; lapNow++;
-    if (!party && (!bestLap || t < bestLap)) { bestLap = t; store.set('lap-terbaik', t); }
+    if (!party && (!bestLap || t < bestLap)) { bestLap = t; store.set(lapKey(), t); }
     if (lapNow <= LAPS) { note(lapNow === LAPS ? 'Lap terakhir!' : `Lap ${lapNow}`, 1.6, true); audio.sfx.lap(); }
   }
 }
@@ -383,7 +400,7 @@ function raceLoop(now) {
 }
 
 /* ---------- playing together ---------- */
-const pickNow = () => ({ driver: state.driver, kart: state.kart, name: store.get('nama', 'Tuan rumah'), karts: KARTS.map((k) => k.id), kartOf: (id) => DRIVERS.find((d) => d.id === id).kart });
+const pickNow = () => ({ track: state.track, driver: state.driver, kart: state.kart, name: store.get('nama', 'Tuan rumah'), karts: KARTS.map((k) => k.id), kartOf: (id) => DRIVERS.find((d) => d.id === id).kart });
 async function openLobby() {
   if (party) { party.refresh(); $('lobby').hidden = false; return showLobby(); }
   try { party = await createHost({ onChange: showLobby, onClosed: () => { if (party) fail('Sambungan multiplayernya putus. Muat ulang halaman ini.'); }, pick: pickNow }); }
@@ -401,6 +418,7 @@ function showLobby() {
   if (!party || party.role !== 'host') return;
   for (const b of document.querySelectorAll('[data-mode]')) b.setAttribute('aria-pressed', b.dataset.mode === party.mode);
   const link = inviteLink(); $('code').textContent = party.code; $('link').textContent = link;
+  $('where').textContent = trackById(state.track).name;
   $('route').textContent = 'Jalur: ' + { server: 'server di laptop ini', relay: 'Cloudflare', p2p: 'langsung antar perangkat' }[party.route];
   if (link !== drawn) { drawn = link; const q = qrcode(0, 'M'); q.addData(link); q.make(); const n = q.getModuleCount(), k = 6, c = $('qr'), g = c.getContext('2d'); c.width = c.height = (n + 4) * k; g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.fillStyle = '#000'; for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (q.isDark(y, x)) g.fillRect((x + 2) * k, (y + 2) * k, k, k); }
   $('how').textContent = party.mode === 'stik' ? 'Scan pakai HP, HP-nya jadi stik. Balapannya tampil di layar ini (sampai 4 orang).' : 'Scan pakai HP atau buka link-nya, tiap orang main di perangkatnya sendiri. Layar ini ikut balapan.';
@@ -446,10 +464,11 @@ function toGarage() {
   sizeGarage(); showPick(); last = performance.now(); run(garageLoop);
 }
 const tile = (k, x) => `<button type="button" data-${k}="${x.id}" aria-pressed="false"><canvas id="pic-${x.id}" width="144" height="144" aria-hidden="true"></canvas><span>${x.name}</span></button>`;
+$('tracks').innerHTML = TRACKS.map((t) => `<button type="button" data-track="${t.id}" aria-pressed="false">${t.name}</button>`).join('');
 $('drivers').innerHTML = DRIVERS.map((d) => tile('driver', d)).join(''); $('karts').innerHTML = KARTS.map((k) => tile('kart', k)).join('');
 document.addEventListener('click', (e) => {
   const b = e.target.closest('button'); if (!b) return;
-  for (const k of ['driver', 'kart', 'diff']) if (b.dataset[k]) choose(k, b.dataset[k]);
+  for (const k of ['driver', 'kart', 'diff', 'track']) if (b.dataset[k]) choose(k, b.dataset[k]);
   if (b.dataset.gfx) setGfx(b.dataset.gfx);
   if (b.id === 'go') { if (joining) joinRoom(); else if (hosting()) openLobby(); else startRace(); }
   if (b.id === 'again') startRace();
@@ -480,12 +499,12 @@ addEventListener('touchstart', () => document.body.classList.add('touch'), { onc
 
 /* The preview page has no room server, so the button only shows when there is one. */
 async function offerParty() {
-  if (joining) { $('go').textContent = 'Gabung'; $('myname').hidden = false; $('myname').value = store.get('nama', ''); $('diffs').hidden = true; return; }
+  if (joining) { $('go').textContent = 'Gabung'; $('myname').hidden = false; $('myname').value = store.get('nama', ''); $('diffs').hidden = $('tracks').hidden = true; return; }
   server = await available(); $('party').hidden = !server;
 }
 const hot = window.claude?.hot; hot?.snapshot?.(() => ({ ...state }));
 let booted = false;
-const boot = (saved) => { if (booted) return; booted = true; restore(saved); offerParty(); startGarage().catch((e) => { console.error(e); fail('Ada yang gagal dimuat. Coba muat ulang halaman ini.'); }); };
+const boot = (saved) => { if (booted) return; booted = true; restore(saved); useTrack(state.track); offerParty(); startGarage().catch((e) => { console.error(e); fail('Ada yang gagal dimuat. Coba muat ulang halaman ini.'); }); };
 if (hot?.ready) hot.ready(boot); else boot(hot?.data);
 
 /* a small window into the game for automated checks */
