@@ -158,6 +158,17 @@ export async function createWorld(renderer, q = 'high', track, progress = () => 
   const rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 0 }), comp = new EffectComposer(renderer, rt), bloom = new UnrealBloomPass(new THREE.Vector2(4, 4), ...S.bloom), grade = new ShaderPass(Grade);
   grade.uniforms.uTint.value.set(...S.tint); grade.uniforms.uFilm.value = S.filmic === false ? 0 : 1; grade.uniforms.uExposure.value = S.exposure ?? 1.18;
   comp.addPass(new RenderPass(scene, cam)); comp.addPass(bloom); comp.addPass(grade); grade.needsSwap = false; const bs = bloom.setSize.bind(bloom); bloom.setSize = (w, h) => bs(Math.ceil(w / 2), Math.ceil(h / 2));
+  /* One broken number (NaN, which some desktop graphics chips produce) would be smeared over the whole
+     screen by the glow and turn it black, so the glow leaves such pixels out. */
+  const glow = bloom.materialHighPassFilter, SAMPLE = 'vec4 texel = texture2D( tDiffuse, vUv );';
+  glow.fragmentShader = glow.fragmentShader.replace(SAMPLE, `${SAMPLE}\n\t\t\tif (isnan(texel.r + texel.g + texel.b)) texel = vec4(0.0);\n\t\t\ttexel.rgb = clamp(texel.rgb, vec3(0.0), vec3(64.0));`);
+  /* Safety net: if the full picture still comes out black on this machine, step down until it doesn't. */
+  const dot = new Uint8Array(4); let shown = 0, dark = 0, top = LEVELS.length - 1;
+  function black() {
+    const gl = renderer.getContext(), w = gl.drawingBufferWidth, h = gl.drawingBufferHeight;
+    for (const x of [0.2, 0.5, 0.8]) for (const y of [0.25, 0.55, 0.85]) { gl.readPixels((w * x) | 0, (h * y) | 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, dot); if (dot[0] + dot[1] + dot[2] > 6) return false; }
+    return true;
+  }
   let L = LEVELS[4], level = 4, tick = 0, cullAt = 0, size = [2, 2, 1]; const fr = new THREE.Frustum(), pv = new THREE.Matrix4(), ball = new THREE.Sphere(V(), 2.6); S.heavy.push(spray.mesh, sparks.mesh);
   const focus = V(), sf = V(), dir = V();
 
@@ -168,7 +179,7 @@ export async function createWorld(renderer, q = 'high', track, progress = () => 
     views: () => rigs.map((g) => ({ i: g.i, ...g.rect })),
     get level() { return level; },
     setLevel(n) {
-      level = clamp(n, 0, LEVELS.length - 1); L = LEVELS[level]; const t = comp.renderTarget2; if (t.samples !== L.msaa) { t.samples = L.msaa; t.dispose(); }
+      level = clamp(n, 0, top); L = LEVELS[level]; const t = comp.renderTarget2; if (t.samples !== L.msaa) { t.samples = L.msaa; t.dispose(); }
       S.setLevel(L); field.forEach((c) => lookRacer(c.r, !!L.lite));
       sun.castShadow = !L.lite; renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = true;
       beam.visible = !L.lite; fill.intensity = L.lite ? S.fill.lite : S.fill.full; cullAt = 0; this.resize(...size);
@@ -193,7 +204,18 @@ export async function createWorld(renderer, q = 'high', track, progress = () => 
     draw() {
       const split = rigs.length > 1;
       if (!split) { const due = tick >= cullAt; if (due) cullAt = tick + 6; frame(rigs[0], due); }
-      if (!L.lite) { grade.uniforms.uT.value = time % 7; grade.uniforms.uFade.value = rigs[0].fade; comp.render(); return; }
+      if (!L.lite) {
+        grade.uniforms.uT.value = time % 7; grade.uniforms.uFade.value = rigs[0].fade; comp.render();
+        // looking costs a little, so: often at first and while in doubt, then every few seconds
+        if (rigs[0].fade >= 1 && ++shown % (shown < 90 || dark ? 20 : 300) === 0) {
+          dark = black() ? dark + 1 : 0;
+          if (dark === 2) {
+            dark = 0; shown = 0; console.warn('Gambar penuh tampil hitam, ' + (bloom.enabled ? 'glow dimatikan' : 'pindah ke gambar ringan'));
+            if (bloom.enabled) bloom.enabled = false; else { top = 3; this.setLevel(top); }
+          }
+        }
+        return;
+      }
       renderer.setRenderTarget(null);
       if (!split) { renderer.render(scene, cam); return; }
       const h = size[1]; renderer.setScissorTest(true);
