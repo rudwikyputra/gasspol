@@ -1,0 +1,7 @@
+// Names and colours for screens that don't load the 3D models (the phone stick, the lobby).
+export const DRIVER_LIST = [
+  { id: 'nara', name: 'Nara', color: '#12949a' }, { id: 'bimo', name: 'Bimo', color: '#c8372d' }, { id: 'kelip', name: 'Kelip', color: '#e4572e' },
+  { id: 'rangga', name: 'Rangga', color: '#7d1730' }, { id: 'baut', name: 'Baut', color: '#5fb89a' }, { id: 'guri', name: 'Guri', color: '#ffc21c' },
+];
+export const KART_LIST = [{ id: 'kancil', name: 'Kancil' }, { id: 'badai', name: 'Badai' }, { id: 'ombak', name: 'Ombak' }, { id: 'gerobak', name: 'Gerobak Turbo' }];
+export const ITEM_NAMES = { turbo: ['Turbo', '»'], bola: ['Bola salju', '●'], ranjau: ['Ranjau es', '▲'] };

@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Gasspol: stik</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@600;800&display=swap">
+<link rel="stylesheet" href="controls.css">
+<style>
+:root{color-scheme:dark;--night:#071634;--ice:#dff1ff;--lamp:#ffb45e;--line:#dff1ff30;--sl:max(14px,env(safe-area-inset-left));--sr:max(14px,env(safe-area-inset-right));--st:max(12px,env(safe-area-inset-top));--sb:max(14px,env(safe-area-inset-bottom))}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none}
+body{background:var(--night);color:var(--ice);font:600 16px/1.4 Nunito,system-ui,sans-serif;user-select:none;-webkit-user-select:none}
+body.turned #app.form{transform:none;width:100%;height:100%}
+h1,.lilita{font-family:"Lilita One","Arial Black",sans-serif;font-weight:400}
+button{font:800 15px/1 Nunito,system-ui,sans-serif;color:var(--ice);background:#dff1ff14;border:1px solid var(--line);border-radius:13px;min-height:44px;padding:0 14px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px}
+button[aria-pressed=true]{background:var(--ice);color:var(--night);border-color:var(--ice)}
+button i{width:14px;height:14px;border-radius:50%;flex:none}
+input{font:800 17px Nunito,system-ui,sans-serif;color:var(--night);background:var(--ice);border:0;border-radius:13px;min-height:48px;padding:0 14px;width:100%;text-align:center}
+#code{text-transform:uppercase;letter-spacing:.3em;font-size:22px}
+#join{position:absolute;inset:0;overflow:auto;padding:var(--st) var(--sr) var(--sb) var(--sl);display:grid;gap:12px;align-content:safe center;justify-items:stretch;max-width:520px;margin:0 auto}
+#join h1{margin:0;font-size:40px;text-align:center;line-height:1}
+.chips{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+#go{background:var(--lamp);color:#1d1030;border-color:var(--lamp);font:400 24px/1 "Lilita One","Arial Black",sans-serif;min-height:56px}
+input:disabled{opacity:.7}
+#status{margin:0;text-align:center;min-height:1.4em}
+#hud{position:absolute;inset:0;border-top:6px solid var(--who,var(--ice))}
+#info{position:absolute;left:50%;top:var(--st);transform:translateX(-50%);text-align:center;width:min(46cqw,320px);pointer-events:none}
+#place{font-size:52px;line-height:1}#lap{font-size:20px}#who{font-size:13px;opacity:.8}#news{font-size:22px;min-height:1.4em;color:var(--lamp)}
+#meter{height:12px;border-radius:8px;background:#061130cc;border:1px solid #dff1ff80;overflow:hidden;margin-top:6px}
+#meter>i{display:block;height:100%;background:#35b6ff}#meter[data-state=ready]>i{background:#ff8a1f}#meter[data-state=off]>i{background:#6b7896}
+#leave{position:absolute;right:var(--sr);top:var(--st);min-height:36px}
+#paused{position:absolute;left:0;right:0;top:44%;text-align:center;font-size:34px;pointer-events:none}
+</style>
+</head>
+<body class="touch">
+<div id="app" class="form">
+  <main id="join">
+    <h1>Gasspol</h1>
+    <div id="codebox"><input id="code" maxlength="4" placeholder="KODE" aria-label="Kode ruangan" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false"></div>
+    <input id="myname" maxlength="14" placeholder="Namamu" aria-label="Namamu" autocomplete="off">
+    <div class="chips" id="drivers" role="group" aria-label="Pilih pembalap"></div>
+    <div class="chips" id="karts" role="group" aria-label="Pilih kart"></div>
+    <button id="go">Gabung</button>
+    <p id="status" role="status"></p>
+  </main>
+  <div id="hud" hidden>
+    <div id="info" role="status"><div id="place" class="lilita"></div><div id="lap" class="lilita"></div><div id="who"></div><div id="news" class="lilita"></div><div id="meter" hidden><i></i></div></div>
+    <button id="leave">Keluar</button>
+    <div id="paused" class="lilita" hidden>Dijeda</div>
+    <div id="touch">
+      <div id="stick-zone" aria-label="Setir"></div>
+      <div id="stick"><span id="knob"></span></div>
+      <div id="right">
+        <button class="pad" id="t-gas" data-pad="gas">GAS</button>
+        <button class="pad" id="t-drift" data-pad="drift">DRIFT</button>
+        <button class="pad" id="t-turbo" data-pad="turbo">TURBO</button>
+        <button class="pad" id="t-item" data-pad="item" data-kind=""><b id="t-item-icon"></b><span id="t-item-name">Kosong</span></button>
+        <button class="pad" id="t-brake" data-pad="brake">REM</button>
+      </div>
+    </div>
+  </div>
+</div>
+<script type="module" src="js/stik.js"></script>
+</body>
+</html>

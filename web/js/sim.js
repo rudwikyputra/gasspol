@@ -164,7 +164,8 @@ function drive(race, r, input, dt) {
 
 // bots run a little faster when behind the player and ease off when far ahead
 function botPace(race, r) {
-  const me = race.racers.find((o) => !o.bot), base = DIFFICULTY[race.difficulty] ?? DIFFICULTY.normal;
+  const base = DIFFICULTY[race.difficulty] ?? DIFFICULTY.normal;
+  let me = null; for (const o of race.racers) if (!o.bot && (!me || o.s > me.s)) me = o; // the leading human
   if (!me) return base;
   return base * (1 + clamp((me.s - r.s) * 0.0022, -0.07, 0.11)) * (1 + r.lane * 0.015);
 }
@@ -254,4 +255,21 @@ export function results(race) {
   return [...race.racers]
     .map((r) => ({ index: r.index, id: r.id, time: r.finished ?? race.time + Math.max(0, total - progress(race, r)) / Math.max(12, r.stats.top * 0.9), done: r.finished !== null }))
     .sort((a, b) => a.time - b.time);
+}
+
+/* A whole race as plain data, so the screen can send it to the other devices. */
+const KEPT = ['bot', 's', 'x', 'psi', 'v', 'drift', 'charge', 'chain', 'missed', 'boost', 'spin', 'safe', 'item', 'yaw', 'turnRate', 'gasHeld', 'prevTurbo', 'prevItem', 'lap', 'place', 'finished', 'itemWait'];
+const short = (v) => (typeof v === 'number' ? Math.round(v * 1e4) / 1e4 : v);
+export const snapshot = (race) => ({
+  t: race.time, done: race.done, next: race.nextId,
+  r: race.racers.map((r) => KEPT.map((k) => short(r[k]))),
+  b: race.boxes.map((b) => short(b.off)),
+  q: race.shots.map((o) => ({ ...o, s: short(o.s), x: short(o.x) })),
+  m: race.mines.map((o) => ({ ...o })),
+});
+export function restore(race, snap) {
+  race.time = snap.t; race.done = snap.done; race.nextId = snap.next;
+  race.racers.forEach((r, i) => KEPT.forEach((k, j) => { r[k] = snap.r[i][j]; }));
+  race.boxes.forEach((b, i) => { b.off = snap.b[i]; });
+  race.shots = snap.q.map((o) => ({ ...o })); race.mines = snap.m.map((o) => ({ ...o }));
 }

@@ -15,5 +15,7 @@ Satu konsep, satu nama, di layar, kode, dan obrolan.
 | Peti | `boxes` | Kotak es di jalan yang memberi item |
 | Item | `item` | `turbo`, `bola` (bola salju), `ranjau` (ranjau es) |
 | Tampilan ringan / penuh | `lite` / full | Dua cara menggambar lintasan yang sama |
-| Layar | (belum ada) | Perangkat yang menjalankan balapan di mode multiplayer |
-| Stik | (belum ada) | HP yang hanya mengirim tombol ke layar |
+| Layar | `host` | Perangkat yang membuka room dan menjalankan balapan di mode multiplayer |
+| Stik | `stik`, `web/stik.html` | HP yang hanya mengirim tombol ke layar |
+| HP masing-masing | `each`, `guest` | Mode saat tiap pemain melihat balapan di perangkatnya sendiri |
+| Room | `rooms`, kode 4 huruf | Ruangan tempat layar dan HP tersambung |

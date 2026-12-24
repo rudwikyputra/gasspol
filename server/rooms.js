@@ -1,0 +1,49 @@
+// Who is in which room, and who may hear whom. No sockets here, so it can be tested on its own.
+// One screen (the host) runs the race. Everyone else talks only to the host; the server just passes messages on.
+
+export const MAX_PEERS = 8;
+export const MAX_ROOMS = 100;
+const LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ'; // no I or O, they look like 1 and 0
+
+export function createRooms(random = Math.random) {
+  const rooms = new Map(), member = new Map(); // code -> room, client -> {code, id}
+  const newCode = () => { for (;;) { const c = Array.from({ length: 4 }, () => LETTERS[Math.floor(random() * LETTERS.length)]).join(''); if (!rooms.has(c)) return c; } };
+
+  function leave(client) {
+    const m = member.get(client); if (!m) return; member.delete(client);
+    const room = rooms.get(m.code); if (!room) return;
+    if (client === room.host) {
+      rooms.delete(m.code);
+      for (const c of room.peers.values()) { member.delete(c); c.send({ t: 'closed' }); }
+    } else { room.peers.delete(m.id); room.host.send({ t: 'left', id: m.id }); }
+  }
+
+  /** client: { send(object) }. msg: already parsed from the wire. */
+  function handle(client, msg) {
+    if (!msg || typeof msg !== 'object') return;
+    const m = member.get(client);
+    if (msg.t === 'host') {
+      if (m) return;
+      if (rooms.size >= MAX_ROOMS) return client.send({ t: 'error', why: 'full' });
+      const code = newCode(); rooms.set(code, { host: client, peers: new Map(), next: 1 }); member.set(client, { code, id: 0 });
+      return client.send({ t: 'hosted', code });
+    }
+    if (msg.t === 'join') {
+      if (m) return;
+      const code = typeof msg.code === 'string' ? msg.code.toUpperCase() : '', room = rooms.get(code);
+      if (!room) return client.send({ t: 'error', why: 'nocode' });
+      if (room.peers.size >= MAX_PEERS) return client.send({ t: 'error', why: 'full' });
+      const id = room.next++; room.peers.set(id, client); member.set(client, { code, id });
+      client.send({ t: 'joined', code, id });
+      return room.host.send({ t: 'peer', id });
+    }
+    if (msg.t === 'msg' && m) {
+      const room = rooms.get(m.code); if (!room) return;
+      if (client !== room.host) return room.host.send({ t: 'msg', from: m.id, d: msg.d });
+      const out = { t: 'msg', from: 0, d: msg.d };
+      if (msg.to === undefined || msg.to === null) for (const c of room.peers.values()) c.send(out);
+      else room.peers.get(msg.to)?.send(out);
+    }
+  }
+  return { handle, leave, size: () => rooms.size };
+}

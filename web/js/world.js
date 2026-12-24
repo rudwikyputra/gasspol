@@ -83,20 +83,23 @@ export async function createWorld(renderer, q = 'high', boxes = [], progress = (
   const rnd = rng(77), tmp = V(), v2 = V(), M = new THREE.Matrix4(), yawQ = new THREE.Quaternion();
 
   /* Karts are built once per driver and kart, then reused for the next race. */
-  const cache = new Map(); let field = [], me = 0;
-  async function setField(list, player, note = () => {}) {
-    field.forEach((c) => scene.remove(c.r.group)); field = []; me = player;
+  const cache = new Map(); let field = [], rigs = [];
+  async function setField(list, players, note = () => {}) {
+    field.forEach((c) => scene.remove(c.r.group)); field = [];
+    const humans = [].concat(players), main = humans[0];
     for (let i = 0; i < list.length; i++) {
-      const { id, kart } = list[i], full = !!Q.full && i === player, key = `${id}|${kart}|${full}`;
+      const { id, kart } = list[i], full = !!Q.full && humans.length === 1 && i === main, key = `${id}|${kart}|${full}`;
       note(0.62 + (0.34 * i) / list.length, 'Memanggil para pembalap'); await wait();
       let r = cache.get(key); if (!r) { r = prepareRacer(await makeRacer(i, { id, kart, full })); cache.set(key, r); }
       lookRacer(r, !!L.lite); scene.add(r.group); field.push({ r, f: {}, k: 0, em: 0, sp: 0, eye: V(), lastYaw: 0 });
     }
+    rigs = humans.map((i, n) => ({ i, cam: n ? cam.clone() : cam, rect: null, yaw: 0, fresh: true, fade: 0, shake: 0, off: V(), tar: V() }));
+    layout();
   }
 
-  const o1 = {}, o2 = {}, fwd = V(), off = V(), look = V(), camOff = V(), camTar = V();
-  let camYaw = 0, camFresh = true, fade = 0, shake = 0, time = 0;
-  function reset() { camFresh = true; fade = 0; shake = 0; camYaw = 0; spray.b.fill(-99); sparks.b.fill(-99); spray.dirty = sparks.dirty = true; }
+  const o1 = {}, o2 = {}, fwd = V(), off = V(), look = V();
+  let time = 0;
+  function reset() { for (const g of rigs) { g.fresh = true; g.fade = 0; g.shake = 0; g.yaw = 0; } spray.b.fill(-99); sparks.b.fill(-99); spray.dirty = sparks.dirty = true; }
 
   function pose(c, view, dt, race) {
     const { s, x, psi, yaw } = view, r = c.sim;
@@ -112,7 +115,7 @@ export async function createWorld(renderer, q = 'high', boxes = [], progress = (
     c.r.update(dt, { k: c.k, drift: r.drift ? r.drift * 0.45 : 0, speed: r.v, t: time + r.index * 7, boost: Math.min(1, r.boost), lookAt: c.eye });
     if (!c.r.group.visible || dt <= 0) return;
 
-    const L = LEVELS[level], mine = r.index === me, slide = r.drift !== 0 || r.spin > 0;
+    const L = LEVELS[level], mine = rigs.some((g) => g.i === r.index), slide = r.drift !== 0 || r.spin > 0;
     const amt = (0.22 + (slide ? 1.3 : 0)) * Math.min(1, speed / 18) * L.spray * (mine ? 1 : 0.55);
     c.em += dt * (q === 'low' ? 24 : 50) * amt;
     while (c.em > 1) { c.em--; const sd = rnd() > 0.5 ? 1 : -1; tmp.set(sd * c.r.rear.x + (rnd() - 0.5) * 0.3, 0.10, c.r.rear.z - 0.3).applyQuaternion(c.r.group.quaternion).add(f.p); v2.copy(f.t).multiplyScalar(r.v * (0.25 + rnd() * 0.3)).addScaledVector(f.r, -(r.drift || 0) * 6 * (0.6 + rnd()) + sd * 1.2 + (rnd() - 0.5) * 2).addScaledVector(f.u, 1.4 + rnd() * 2.4 + (slide ? 1.6 : 0)); spray.emit(tmp, v2, 0.4 + rnd() * 0.6 + (slide ? 0.5 : 0), [0.22, 0.31, 0.48], 0.45 + rnd() * 0.6); }
@@ -124,23 +127,36 @@ export async function createWorld(renderer, q = 'high', boxes = [], progress = (
     }
   }
 
-  function camera(race, view, dt) {
-    const c = field[me], r = c.sim, v = view[me], p = c.r.group.position, f = onTrack(v.s, v.x, 0, o2);
-    const k = camFresh ? 1 : 1 - Math.exp(-dt * 6);
-    camYaw += ((r.spin > 0 ? 0 : v.psi * 0.7 + r.drift * 0.16) - camYaw) * k;
-    fwd.copy(f.t).applyAxisAngle(f.u, -camYaw);
+  function camera(g, race, view, dt) {
+    const c = field[g.i], r = c.sim, v = view[g.i], p = c.r.group.position, f = onTrack(v.s, v.x, 0, o2), lens = g.cam;
+    const k = g.fresh ? 1 : 1 - Math.exp(-dt * 6);
+    g.yaw += ((r.spin > 0 ? 0 : v.psi * 0.7 + r.drift * 0.16) - g.yaw) * k;
+    fwd.copy(f.t).applyAxisAngle(f.u, -g.yaw);
     let back = 5.8, high = 2.85, turn = 0, aimAhead = 6.5;
     if (race.time < 0) { // swing round from the front during the countdown
       const t = smooth(0, 1, clamp((race.time + 3) / 2.7)); turn = (1 - t) * 2.7; back = lerp(6.4, back, t); high = lerp(1.4, high, t); aimAhead = lerp(0, aimAhead, t);
     } else if (r.finished !== null) { turn = Math.min(2.4, (race.time - r.finished) * 0.7); back = 6.6; aimAhead = 1; }
     off.copy(fwd).multiplyScalar(-back).applyAxisAngle(f.u, turn).addScaledVector(f.u, high);
-    camOff.lerp(off, camFresh ? 1 : 1 - Math.exp(-dt * 12)); camTar.lerp(look.copy(fwd).multiplyScalar(aimAhead).addScaledVector(f.u, 1.15), camFresh ? 1 : 1 - Math.exp(-dt * 10)); camFresh = false;
-    cam.position.copy(p).add(camOff); cam.position.y = Math.max(cam.position.y, height(cam.position.x, cam.position.z) + 0.8);
-    if (shake > 0) { shake = Math.max(0, shake - dt * 2.5); cam.position.x += (rnd() - 0.5) * shake * 0.5; cam.position.y += (rnd() - 0.5) * shake * 0.4; }
-    cam.lookAt(look.copy(p).add(camTar));
-    const base = cam.aspect < 1 ? 78 : 62, want = base + Math.min(1, r.boost) * 10 + clamp(r.v / 27) * 3; cam.fov += (want - cam.fov) * Math.min(1, dt * 6);
-    cam.rotateZ(clamp(-r.turnRate * 0.012, -0.035, 0.035)); cam.updateProjectionMatrix();
-    fade = Math.min(1, fade + dt * 2.5);
+    g.off.lerp(off, g.fresh ? 1 : 1 - Math.exp(-dt * 12)); g.tar.lerp(look.copy(fwd).multiplyScalar(aimAhead).addScaledVector(f.u, 1.15), g.fresh ? 1 : 1 - Math.exp(-dt * 10)); g.fresh = false;
+    lens.position.copy(p).add(g.off); lens.position.y = Math.max(lens.position.y, height(lens.position.x, lens.position.z) + 0.8);
+    if (g.shake > 0) { g.shake = Math.max(0, g.shake - dt * 2.5); lens.position.x += (rnd() - 0.5) * g.shake * 0.5; lens.position.y += (rnd() - 0.5) * g.shake * 0.4; }
+    lens.lookAt(look.copy(p).add(g.tar));
+    const base = lens.aspect < 1 ? 78 : lens.aspect > 2.4 ? 50 : 62, want = base + Math.min(1, r.boost) * 10 + clamp(r.v / 27) * 3; lens.fov += (want - lens.fov) * Math.min(1, dt * 6);
+    lens.rotateZ(clamp(-r.turnRate * 0.012, -0.035, 0.035)); lens.updateProjectionMatrix();
+    g.fade = Math.min(1, g.fade + dt * 2.5);
+  }
+  /* What one camera can see: which karts, which trees, where the sky sits. */
+  function frame(g, cull) {
+    const lens = g.cam, own = field[g.i].r.group;
+    lens.updateMatrixWorld(); sky.position.copy(lens.position); lens.getWorldDirection(dir);
+    pv.multiplyMatrices(lens.projectionMatrix, lens.matrixWorldInverse.copy(lens.matrixWorld).invert()); fr.setFromProjectionMatrix(pv);
+    field.forEach((c) => { ball.center.copy(c.r.group.position); const far = c.r.group.position.distanceTo(lens.position); c.r.group.visible = c.r.group === own || (far < L.field && far > 3.6 && fr.intersectsSphere(ball)); });
+    if (cull) { const ht = Math.tan((lens.fov * Math.PI) / 360); props.cull(lens.position, dir, Math.cos(Math.atan(ht * Math.hypot(1, lens.aspect)) + 0.10), L.trees, L.reach); }
+  }
+  /* Split screen: two side by side (or stacked when the screen is tall), three or four in quarters. */
+  function layout() {
+    const [w, h] = size, n = rigs.length || 1, cols = n === 1 ? 1 : n === 2 ? (w / h > 1.2 ? 2 : 1) : 2, rows = n === 1 ? 1 : n === 2 ? 2 / cols : 2;
+    rigs.forEach((g, i) => { g.rect = { x: (i % cols) * (w / cols), y: Math.floor(i / cols) * (h / rows), w: w / cols, h: h / rows }; g.cam.aspect = g.rect.w / g.rect.h; g.cam.updateProjectionMatrix(); });
   }
 
   /* Picture chain: HDR scene, light bloom, then one grading pass. */
@@ -151,7 +167,9 @@ export async function createWorld(renderer, q = 'high', boxes = [], progress = (
 
   return {
     scene, cam, setField, reset,
-    bump(x) { shake = Math.max(shake, x); },
+    bump(x, i) { for (const g of rigs) if (i === undefined || g.i === i) g.shake = Math.max(g.shake, x); },
+    /** where each player's picture sits, in CSS pixels from the top left */
+    views: () => rigs.map((g) => ({ i: g.i, ...g.rect })),
     get level() { return level; },
     setLevel(n) {
       level = clamp(n, 0, LEVELS.length - 1); L = LEVELS[level]; const t = comp.renderTarget2; if (t.samples !== L.msaa) { t.samples = L.msaa; t.dispose(); }
@@ -159,26 +177,33 @@ export async function createWorld(renderer, q = 'high', boxes = [], progress = (
       if (mistMesh) mistMesh.visible = !L.lite; moon.castShadow = !L.lite; renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = true;
       beam.visible = !L.lite; fill.intensity = L.lite ? 1.1 : 0; U.uLN.value = L.lamps; U.uFine.value = L.lite ? 0 : 1; snow.visible = L.snow > 0; snow.geometry.instanceCount = Math.round(Q.snow * L.snow); cullAt = 0; this.resize(...size);
     },
-    resize(w, h, dpr) { size = [w, h, dpr]; const px = Math.min(dpr, L.px, Math.sqrt(2.6e6 / (w * h))); cam.aspect = w / h; cam.updateProjectionMatrix(); renderer.setPixelRatio(px); renderer.setSize(w, h, false); comp.setPixelRatio(px); comp.setSize(w, h); },
+    resize(w, h, dpr) { size = [w, h, dpr]; const px = Math.min(dpr, L.px, Math.sqrt(2.6e6 / (w * h))); cam.aspect = w / h; cam.updateProjectionMatrix(); renderer.setPixelRatio(px); renderer.setSize(w, h, false); comp.setPixelRatio(px); comp.setSize(w, h); layout(); },
     /** view[i] = smoothed {s, x, psi, yaw} of race.racers[i] */
     step(race, view, dt) {
       time += dt; U.uTime.value = time; if (dt) props.update(time);
       field.forEach((c, i) => { c.sim = race.racers[i]; });
       field.forEach((c, i) => pose(c, view[i], dt, race));
       items.update(race, time);
-      if (dt) { for (const q2 of items.positions()) spray.emit(q2, v2.set((rnd() - 0.5) * 2, rnd(), (rnd() - 0.5) * 2), 0.6, [0.45, 0.6, 0.85], 0.4); camera(race, view, dt); }
+      if (dt) { for (const q2 of items.positions()) spray.emit(q2, v2.set((rnd() - 0.5) * 2, rnd(), (rnd() - 0.5) * 2), 0.6, [0.45, 0.6, 0.85], 0.4); for (const g of rigs) camera(g, race, view, dt); }
       spray.flush(); sparks.flush();
-      const hero = field[me].r.group, hp = hero.position;
-      cam.updateMatrixWorld(); sky.position.copy(cam.position); cam.getWorldDirection(dir); focus.copy(cam.position).addScaledVector(dir, 30); if (hp.distanceTo(cam.position) < 40) focus.lerp(hp, 0.7);
+      const first = rigs[0], hero = field[first.i].r.group, hp = hero.position, lens = first.cam;
+      lens.getWorldDirection(dir); focus.copy(lens.position).addScaledVector(dir, 30); if (hp.distanceTo(lens.position) < 40) focus.lerp(hp, 0.7);
       tick++; if (!L.lite && (tick % 2 || U.uLN.value > 5)) streamLamps(focus);
       if (L.lite && tick % 2) moon.target.position.set(0, 0, 0), moon.position.copy(MOON).multiplyScalar(200);
       if (L.shadow && tick % L.shadow === 0) { const g = 1.625; sf.set(Math.round(focus.x / g) * g, focus.y, Math.round(focus.z / g) * g); moon.target.position.copy(sf); moon.position.copy(sf).addScaledVector(MOON, 200); renderer.shadowMap.needsUpdate = true; }
-      pv.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse.copy(cam.matrixWorld).invert()); fr.setFromProjectionMatrix(pv); field.forEach((c, i) => { ball.center.copy(c.r.group.position); const far = c.r.group.position.distanceTo(cam.position); c.r.group.visible = i === me || (far < L.field && far > 3.6 && fr.intersectsSphere(ball)); });
-      if (tick >= cullAt) { cullAt = tick + 6; const ht = Math.tan((cam.fov * Math.PI) / 360); props.cull(cam.position, dir, Math.cos(Math.atan(ht * Math.hypot(1, cam.aspect)) + 0.10), L.trees, L.reach); }
       beam.position.set(0, 0.85, 1.5).applyQuaternion(hero.quaternion).add(hp); beam.target.position.set(0, -0.6, 11).applyQuaternion(hero.quaternion).add(hp);
     },
     async warm() { if (renderer.compileAsync) await renderer.compileAsync(scene, cam); },
-    draw() { if (L.lite) { renderer.setRenderTarget(null); renderer.render(scene, cam); return; } grade.uniforms.uT.value = time % 7; grade.uniforms.uFade.value = fade; comp.render(); },
+    draw() {
+      const split = rigs.length > 1;
+      if (!split) { const due = tick >= cullAt; if (due) cullAt = tick + 6; frame(rigs[0], due); }
+      if (!L.lite) { grade.uniforms.uT.value = time % 7; grade.uniforms.uFade.value = rigs[0].fade; comp.render(); return; }
+      renderer.setRenderTarget(null);
+      if (!split) { renderer.render(scene, cam); return; }
+      const h = size[1]; renderer.setScissorTest(true);
+      for (const g of rigs) { const r = g.rect; renderer.setViewport(r.x, h - r.y - r.h, r.w - 1, r.h - 1); renderer.setScissor(r.x, h - r.y - r.h, r.w - 1, r.h - 1); frame(g, true); renderer.render(scene, g.cam); }
+      renderer.setScissorTest(false); renderer.setViewport(0, 0, size[0], h);
+    },
     info() { return renderer.info; },
   };
 }

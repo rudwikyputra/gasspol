@@ -1,7 +1,8 @@
 # Gasspol
 
 - Stack: ES modules tanpa build step, three.js r185 (disimpan di `web/lib/`). Lihat docs/adr/0001.
-- Jalankan: `npm start`. Test: `npm test` (Node 22, tanpa browser).
+- Jalankan: `npm install` sekali, lalu `npm start`. Test: `npm test` (Node 22, tanpa browser).
+- `server/` hanya meneruskan pesan dan menyajikan `web/`. Aturan balapan tetap di layar host (docs/adr/0004).
 - `web/js/sim.js` = semua aturan balapan. Tidak boleh menyentuh DOM atau three.js (docs/adr/0002).
 - Dua tampilan grafis, ringan dan penuh (docs/adr/0003). Setiap benda baru harus benar di keduanya.
 - Nama dan istilah: CONTEXT.md. Aturan kode: docs/coding-standards.md.

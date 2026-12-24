@@ -81,6 +81,35 @@ canvas#garage{cursor:grab}canvas#garage:active{cursor:grabbing}
 .touch #map{left:50%;transform:translateX(-50%);bottom:auto;top:var(--st);width:clamp(84px,13cqw,130px)}
 .touch #note{top:30%}
 .touch #drift{bottom:var(--sb);left:46%;width:min(220px,26cqw)}
+/* shared screen: one small dashboard in each picture */
+#hud.split>#rank,#hud.split>#item,#hud.split>#drift,#hud.split>#keys,#hud.split>#touch{display:none}
+/* the middle column stays free for the pause button, clock and map; each picture writes on its outer side */
+#hud.split>#pausebtn{right:auto;left:50%;transform:translateX(-50%)}
+#hud.split>#clock{left:50%;right:auto;top:calc(var(--st) + 48px);transform:translateX(-50%);text-align:center}#hud.split #best{display:none}
+#hud.split>#map{left:50%;top:50%;bottom:auto;transform:translate(-50%,-50%);width:clamp(110px,14cqw,180px)}
+#split{position:absolute;inset:0}
+.panel{position:absolute;border-bottom:4px solid var(--who);overflow:hidden}
+.panel>*{position:absolute}
+.panel .p{left:14px;top:6px;font:400 clamp(32px,5cqw,62px)/1 "Lilita One",sans-serif}
+.panel .it{left:14px;top:clamp(44px,6cqw,74px);font:400 20px "Lilita One",sans-serif;color:var(--lamp)}
+.panel .m{left:14px;bottom:56px;width:min(180px,36%);height:12px;border-radius:8px;background:#061130cc;border:1px solid #dff1ff80;overflow:hidden}
+.panel .n{left:14px;bottom:30px;font-weight:800}
+.panel .l{left:14px;bottom:8px;font:400 18px "Lilita One",sans-serif}
+.panel.r :is(.p,.it,.m,.n,.l){left:auto;right:14px}
+.panel em{left:0;right:0;top:22%;text-align:center;font:400 clamp(20px,3cqw,34px) "Lilita One",sans-serif;font-style:normal}
+.panel .m>i{display:block;height:100%;background:#35b6ff}.panel .m[data-state=ready]>i{background:#ff8a1f}.panel .m[data-state=off]>i{background:#6b7896}
+#hud.pads>#keys,#hud.pads>#item,#hud.pads>#touch{display:none}
+/* lobby */
+.card.wide{width:min(620px,100%)}
+.invite{display:flex;gap:16px;align-items:center}
+#qr{width:min(190px,38cqw);height:auto;aspect-ratio:1;border-radius:12px;flex:none;image-rendering:pixelated}
+#code{font-size:44px;letter-spacing:.14em;line-height:1}
+#how{margin:6px 0;font-size:14px}#link{text-align:left;word-break:break-all;user-select:text;-webkit-user-select:text}
+.dot{width:16px;height:16px;border-radius:50%;align-self:center}
+#myname{font:800 17px Nunito,system-ui,sans-serif;color:var(--night);background:var(--ice);border:0;border-radius:13px;min-height:44px;padding:0 14px;width:170px}
+button:disabled{opacity:.5;cursor:default}
+@container (max-height:520px){.card.wide{padding:12px;gap:8px}.card.wide h2{font-size:26px}#qr{width:150px}#code{font-size:32px}}
+
 /* panels */
 .sheet{position:fixed;inset:0;display:grid;place-items:center;padding:16px;background:#050d25a6;z-index:4;overflow:auto}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:22px;padding:22px;width:min(440px,100%);display:grid;gap:12px;max-height:100%;overflow:auto}
@@ -107,7 +136,7 @@ li.me{background:var(--lamp);color:#1d1030}
   <div id="top">
     <h1>Gasspol</h1>
     <div class="opts">
-      <div class="seg" role="group" aria-label="Tingkat lawan"><button data-diff="santai">Santai</button><button data-diff="normal">Normal</button><button data-diff="ngebut">Ngebut</button></div>
+      <div class="seg" id="diffs" role="group" aria-label="Tingkat lawan"><button data-diff="santai">Santai</button><button data-diff="normal">Normal</button><button data-diff="ngebut">Ngebut</button></div>
       <div class="seg" role="group" aria-label="Grafis"><button data-gfx="auto">Grafis otomatis</button><button data-gfx="ringan">Ringan</button><button data-gfx="tinggi">Tinggi</button></div>
     </div>
   </div>
@@ -119,7 +148,7 @@ li.me{background:var(--lamp);color:#1d1030}
     <div class="pick">
       <div class="row" id="drivers" role="group" aria-label="Pilih pembalap"></div>
       <div class="row" id="karts" role="group" aria-label="Pilih kart"></div>
-      <div id="start"><button id="go" class="primary">Balapan!</button></div>
+      <div id="start"><input id="myname" maxlength="14" placeholder="Namamu" aria-label="Namamu" autocomplete="off" hidden><button id="party" hidden>Main bareng</button><button id="go" class="primary">Balapan!</button></div>
     </div>
   </section>
 </div>
@@ -132,6 +161,7 @@ li.me{background:var(--lamp);color:#1d1030}
   <div id="note" role="status"></div>
   <button id="item" data-kind=""><span id="item-icon"></span><span id="item-name">Kosong</span></button>
   <div id="drift" hidden><div id="meter"><i id="charge"></i></div><div class="pips"><i class="pip"></i><i class="pip"></i><i class="pip"></i></div></div>
+  <div id="split"></div>
   <div id="keys">↑ gas · ← → belok · ↓ rem · tahan Spasi drift · Shift turbo saat bar oranye · E pakai item</div>
   <div id="touch">
     <div id="stick-zone" aria-label="Setir"></div>
@@ -143,6 +173,25 @@ li.me{background:var(--lamp);color:#1d1030}
       <button class="pad" id="t-item" data-pad="item" data-kind=""><b id="t-item-icon"></b><span id="t-item-name">Kosong</span></button>
       <button class="pad" id="t-brake" data-pad="brake">REM</button>
     </div>
+  </div>
+</div>
+
+<div id="lobby" class="sheet" hidden>
+  <div class="card wide" role="dialog" aria-label="Main bareng">
+    <h2>Main bareng</h2>
+    <div class="line"><div class="seg" role="group" aria-label="Cara main"><button data-mode="stik">HP jadi stik</button><button data-mode="each">HP masing-masing</button></div></div>
+    <div class="invite"><canvas id="qr" aria-label="Kode QR untuk bergabung"></canvas><div><div id="code" class="lilita"></div><p id="how"></p><p id="link" class="small"></p></div></div>
+    <ol id="people"></ol>
+    <div class="line"><button id="lobby-go" class="primary" disabled>Nunggu pemain</button><button id="lobby-close">Tutup ruangan</button></div>
+  </div>
+</div>
+
+<div id="wait" class="sheet" hidden>
+  <div class="card" role="status">
+    <h2>Gasspol</h2>
+    <p id="wait-text" class="line"></p>
+    <ol id="wait-people"></ol>
+    <div class="line"><button id="wait-close">Keluar</button></div>
   </div>
 </div>
 
