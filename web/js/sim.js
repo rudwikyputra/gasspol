@@ -1,0 +1,257 @@
+// Race rules and driving physics. Pure data: no three.js, no DOM, no clock of its own.
+// A racer lives in track space: s = metres along the track (never wraps), x = metres right of the
+// centre line, psi = heading away from the track direction (+ = right). Each step takes one input
+// per racer, so a remote player is just another source of inputs (see docs/adr/0002).
+
+export const LAPS = 3;
+export const STEP = 1 / 60;
+export const WALL = 5.8;
+export const COUNT = 3; // seconds of countdown before GO
+
+export const KART_STATS = {
+  kancil: { top: 26.0, accel: 1.6, turn: 1.85 },
+  badai: { top: 27.4, accel: 1.2, turn: 1.6 },
+  ombak: { top: 26.6, accel: 1.45, turn: 1.72 },
+  gerobak: { top: 25.6, accel: 2.1, turn: 1.72 },
+};
+export const DIFFICULTY = { santai: 0.9, normal: 0.965, ngebut: 1.02 };
+
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const wrap = (d, len) => ((((d + len / 2) % len) + len) % len) - len / 2;
+export const DRIFT = { time: 1.5, zone: 0.55, chain: 3 };
+export const NO_INPUT = Object.freeze({ steer: 0, gas: false, brake: false, drift: false, turbo: false, item: false });
+
+function seeded(seed) {
+  let s = seed | 0;
+  return () => { s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+}
+
+/**
+ * track: { len, start, sample(s) -> {k, line}, pads: [{s, x, len, half}], boxes: [{s, x}] }
+ * entries: [{ id, kart, bot }]  (grid order: first entry starts in front)
+ */
+export function createRace(track, entries, { difficulty = 'normal', laps = LAPS, seed = 1 } = {}) {
+  const rnd = seeded(seed);
+  const racers = entries.map((e, i) => ({
+    index: i, id: e.id, kart: e.kart, bot: !!e.bot, stats: KART_STATS[e.kart],
+    s: track.start - 5 - Math.floor(i / 2) * 3.6 - (i % 2) * 1.6, x: (i % 2 ? 1 : -1) * 2.1, psi: 0, v: 0,
+    drift: 0, charge: 0, chain: 0, missed: false, boost: 0, spin: 0, safe: 0, item: null, itemWait: 0,
+    yaw: 0, turnRate: 0, gasHeld: -1, prevTurbo: false, prevItem: false,
+    lap: 1, place: i + 1, finished: null, lane: ((i * 0.618034) % 1) * 2 - 1,
+  }));
+  return {
+    track, racers, laps, difficulty, rnd, time: -COUNT, events: [], done: 0,
+    boxes: track.boxes.map((b) => ({ s: b.s, x: b.x, off: 0 })),
+    shots: [], mines: [], nextId: 1,
+  };
+}
+
+const emit = (race, type, r, extra) => race.events.push({ type, r: r ? r.index : -1, ...extra });
+export const progress = (race, r) => r.s - race.track.start;
+
+function giveItem(race, r) {
+  if (r.item) return;
+  const n = race.racers.length - 1, back = n ? (r.place - 1) / n : 0, roll = race.rnd();
+  // leaders mostly get traps, the back of the pack mostly gets speed
+  r.item = roll < 0.22 + back * 0.45 ? 'turbo' : roll < 0.62 + back * 0.25 ? 'bola' : 'ranjau';
+  if (back === 0 && r.item === 'bola') r.item = 'ranjau';
+  emit(race, 'pickup', r, { item: r.item });
+}
+
+function useItem(race, r) {
+  if (!r.item || r.spin > 0) return;
+  if (r.item === 'turbo') { r.boost = Math.max(r.boost, 1.8); emit(race, 'boost', r, { level: 3 }); }
+  else if (r.item === 'bola') { race.shots.push({ id: race.nextId++, s: r.s + 2.2, x: r.x, v: Math.max(r.v, 20) + 18, owner: r.index, life: 3.5 }); emit(race, 'throw', r); }
+  else { race.mines.push({ id: race.nextId++, s: r.s - 2.6, x: r.x, owner: r.index, life: 25, arm: 0.5 }); if (race.mines.length > 14) race.mines.shift(); emit(race, 'drop', r); }
+  r.item = null;
+}
+
+function hit(race, r, by) {
+  if (r.safe > 0 || r.spin > 0 || r.finished !== null) return false;
+  r.spin = 1.15; r.safe = 2.6; r.v *= 0.35; r.boost = 0; r.drift = 0; r.charge = 0; r.chain = 0;
+  emit(race, 'hit', r, { by }); return true;
+}
+
+function turbo(race, r) {
+  r.chain += 1; r.boost = Math.max(r.boost, 0.55 + r.chain * 0.25); r.charge = 0;
+  emit(race, 'boost', r, { level: r.chain });
+}
+
+function drive(race, r, input, dt) {
+  const { track } = race, st = r.stats;
+  const running = race.time >= 0;
+  const turboEdge = input.turbo && !r.prevTurbo, itemEdge = input.item && !r.prevItem;
+  r.prevTurbo = input.turbo; r.prevItem = input.item;
+
+  if (!running) { // countdown: pressing gas just before GO pays off
+    const pressing = input.gas || input.drift;
+    if (pressing && r.gasHeld < 0) r.gasHeld = -race.time;
+    if (!pressing) r.gasHeld = -1;
+    return;
+  }
+  if (race.time - dt < 0 && r.gasHeld >= 0.05 && r.gasHeld <= 0.75) { r.boost = 1.2; emit(race, 'start', r); }
+
+  r.boost = Math.max(0, r.boost - dt); r.safe = Math.max(0, r.safe - dt);
+  const spinning = r.spin > 0; if (spinning) r.spin = Math.max(0, r.spin - dt);
+  const i = spinning ? NO_INPUT : input;
+  if (itemEdge && !spinning) useItem(race, r);
+
+  // speed
+  let top = st.top * (r.bot ? botPace(race, r) : 1);
+  const snowy = Math.abs(r.x) > 5.1 && r.boost <= 0; if (snowy) top *= 0.82;
+  if (r.boost > 0) top *= 1.3;
+  if (spinning) r.v *= Math.exp(-1.6 * dt);
+  else if (i.brake) r.v = Math.max(-7, r.v - (r.v > 0 ? 34 : 9) * dt);
+  else if (i.gas || r.boost > 0) {
+    if (r.v < top) r.v = Math.min(top, r.v + (top - r.v) * (r.boost > 0 ? 3.4 : st.accel * 0.75) * dt + (r.v < top - 1 ? 3 * dt : 0));
+    else r.v -= (r.v - top) * 1.4 * dt;
+  } else r.v *= Math.exp(-0.55 * dt);
+
+  // drift: hold to slide, release or tap turbo while the bar is in the zone
+  if (!r.drift && i.drift && Math.abs(i.steer) > 0.25 && r.v > 11) { r.drift = Math.sign(i.steer); r.charge = 0; r.chain = 0; r.missed = false; emit(race, 'drift', r); }
+  else if (r.drift) {
+    const inZone = r.charge >= DRIFT.zone && !r.missed && r.chain < DRIFT.chain;
+    if (!i.drift || r.v < 9 || spinning) { if (inZone && !spinning) turbo(race, r); r.drift = 0; r.charge = 0; r.chain = 0; }
+    else {
+      if (turboEdge && r.chain < DRIFT.chain && !r.missed) { if (inZone) turbo(race, r); else { r.missed = true; emit(race, 'miss', r); } }
+      else if (r.chain < DRIFT.chain) { r.charge += dt / DRIFT.time; if (r.charge > 1) { r.charge = 0; r.missed = false; } }
+    }
+  }
+
+  // heading
+  const bend = track.sample(r.s), grip = clamp(r.v / 9, -1, 1), lock = clamp(1.12 - Math.abs(r.v) / 190, 0.9, 1.1);
+  let omega = i.steer * st.turn * grip * lock;
+  if (r.drift) omega = st.turn * (r.drift * 0.52 + i.steer * 0.52);
+  const ds = (r.v * Math.cos(r.psi)) / Math.max(0.5, 1 + bend.k * r.x);
+  r.turnRate = omega;
+  r.psi += (omega + bend.k * ds * 0.72) * dt; // 0.72: the kart follows part of each bend by itself
+  if (!r.drift && Math.abs(i.steer) < 0.15) r.psi *= Math.exp(-1.7 * dt);
+  r.psi = clamp(r.psi, -1.05, 1.05);
+
+  // move, then keep inside the snow banks
+  r.s += ds * dt;
+  r.x += (r.v * Math.sin(r.psi) - (r.drift ? r.drift * r.v * 0.06 : 0)) * dt;
+  if (Math.abs(r.x) > WALL) {
+    const side = Math.sign(r.x), into = Math.max(0, Math.sin(r.psi) * side);
+    if (into > 0.12 && r.v > 10) emit(race, 'bump', r, { force: into });
+    r.x = side * WALL; r.v *= 1 - clamp(into * 0.5, 0, 0.4); r.v *= Math.exp(-0.5 * dt); r.psi -= side * into * 0.9;
+  }
+
+  // what the kart looks like, on top of where it is heading
+  if (r.spin > 0) r.yaw += dt * 11;
+  else {
+    if (Math.abs(r.yaw) > Math.PI) r.yaw = Math.atan2(Math.sin(r.yaw), Math.cos(r.yaw)); // unwind a spin the short way
+    const lean = r.drift ? r.drift * 0.42 + i.steer * 0.14 : i.steer * 0.08;
+    r.yaw += (lean - r.yaw) * Math.min(1, dt * 8);
+  }
+
+  // pads and crates
+  const len = track.len;
+  for (const p of track.pads) {
+    const d = (((r.s - p.s) % len) + len) % len;
+    if (d < p.len && Math.abs(r.x - p.x) < p.half) { if (r.boost < 0.6) emit(race, 'pad', r); r.boost = Math.max(r.boost, 1.1); }
+  }
+  for (const b of race.boxes) {
+    if (b.off > 0 || Math.abs(r.x - b.x) > 1.5 || Math.abs(wrap(r.s - b.s, len)) > 1.6) continue;
+    b.off = 4; giveItem(race, r);
+  }
+
+  r.lap = clamp(Math.floor(progress(race, r) / len) + 1, 1, race.laps);
+  if (r.finished === null && progress(race, r) >= race.laps * len) {
+    r.finished = race.time; race.done += 1; r.item = null; emit(race, 'finish', r);
+  }
+}
+
+// bots run a little faster when behind the player and ease off when far ahead
+function botPace(race, r) {
+  const me = race.racers.find((o) => !o.bot), base = DIFFICULTY[race.difficulty] ?? DIFFICULTY.normal;
+  if (!me) return base;
+  return base * (1 + clamp((me.s - r.s) * 0.0022, -0.07, 0.11)) * (1 + r.lane * 0.015);
+}
+
+/** Input for a computer driver (also drives the player's kart after the finish line). */
+export function botInput(race, r) {
+  const { track } = race, len = track.len;
+  if (race.time < 0) return { ...NO_INPUT, gas: -race.time < 0.3 + (r.lane + 1) * 0.5 };
+  const look = 7 + r.v * 0.38, ahead = track.sample(r.s + look);
+  let goal = clamp(ahead.line * 0.75 + r.lane * 2.4 + Math.sin(race.time * 0.4 + r.index * 2.1) * 0.6, -4.3, 4.3);
+  for (const m of race.mines) { const d = wrap(m.s - r.s, len); if (d > 0 && d < 16 && Math.abs(m.x - goal) < 1.8) goal = m.x > 0 ? m.x - 2.4 : m.x + 2.4; }
+  if (!r.item) for (const b of race.boxes) { const d = wrap(b.s - r.s, len); if (b.off <= 0 && d > 2 && d < 20 && Math.abs(b.x - r.x) < 2.6) { goal = b.x; break; } }
+  const here = track.sample(r.s), want = Math.atan((goal - r.x) / look);
+  const omega = -here.k * r.v * 0.72 + (want - r.psi) * 3.2;
+  const bendy = Math.abs(ahead.k) > 0.028 || (r.drift && Math.abs(here.k) > 0.016);
+  const driftDir = r.drift || Math.sign(-ahead.k);
+  const drift = !!(bendy && r.v > 15 && (r.drift || (Math.abs(r.x) < 3.5 && r.lane + race.rnd() > 0.2)));
+  let steer = omega / r.stats.turn;
+  if (r.drift) steer = (omega / r.stats.turn - r.drift * 0.52) / 0.52;
+  else if (drift) steer = driftDir * Math.max(0.3, Math.abs(steer));
+  const turboNow = r.drift && r.charge > DRIFT.zone + 0.12 + (r.index % 3) * 0.08 && !r.prevTurbo;
+  let item = false;
+  if (r.item) {
+    r.itemWait += STEP;
+    const others = race.racers.filter((o) => o !== r);
+    const target = others.some((o) => { const d = o.s - r.s; return d > 3 && d < 45; });
+    const chaser = others.some((o) => { const d = r.s - o.s; return d > 2 && d < 22; });
+    if (r.itemWait > 1 && !r.prevItem && ((r.item === 'turbo' && Math.abs(ahead.k) < 0.02) || (r.item === 'bola' && target) || (r.item === 'ranjau' && chaser) || r.itemWait > 7)) item = true;
+  } else r.itemWait = 0;
+  return { steer: clamp(steer, -1, 1), gas: true, brake: false, drift, turbo: !!turboNow, item };
+}
+
+function projectiles(race, dt) {
+  const len = race.track.len;
+  for (const q of race.shots) {
+    q.life -= dt; q.s += q.v * dt;
+    let best = null, near = 40;
+    for (const o of race.racers) { const d = o.s - q.s; const gap = wrap(d, len); if (o.index !== q.owner && gap > -1 && gap < near && o.finished === null) { near = gap; best = o; } }
+    if (best) q.x += clamp(best.x - q.x, -9 * dt, 9 * dt);
+    else q.x += (race.track.sample(q.s).line * 0.4 - q.x) * Math.min(1, dt);
+    for (const o of race.racers) if (o.index !== q.owner && Math.abs(wrap(o.s - q.s, len)) < 1.7 && Math.abs(o.x - q.x) < 1.5 && hit(race, o, 'bola')) q.life = 0;
+  }
+  for (const m of race.mines) {
+    m.life -= dt; m.arm = Math.max(0, m.arm - dt);
+    if (m.arm > 0) continue;
+    for (const o of race.racers) if (Math.abs(wrap(o.s - m.s, len)) < 1.3 && Math.abs(o.x - m.x) < 1.3 && hit(race, o, 'ranjau')) { m.life = 0; break; }
+  }
+  race.shots = race.shots.filter((q) => q.life > 0);
+  race.mines = race.mines.filter((m) => m.life > 0);
+}
+
+function contacts(race) {
+  const len = race.track.len, L = race.racers;
+  for (let a = 0; a < L.length; a++) for (let b = a + 1; b < L.length; b++) {
+    const A = L[a], B = L[b], ds = wrap(A.s - B.s, len), dx = A.x - B.x;
+    if (Math.abs(ds) >= 2.7 || Math.abs(dx) >= 1.75) continue;
+    const push = (1.75 - Math.abs(dx)) * 0.2, side = dx >= 0 ? 1 : -1;
+    A.x = clamp(A.x + side * push, -WALL, WALL); B.x = clamp(B.x - side * push, -WALL, WALL);
+    if (Math.abs(dx) < 1.2) { // nose to tail: the one behind gives a little speed to the one in front
+      const [back, front] = ds < 0 ? [A, B] : [B, A];
+      if (back.v > front.v) { const give = (back.v - front.v) * 0.25; back.v -= give; front.v += give * 0.6; }
+    }
+  }
+}
+
+function standings(race) {
+  const order = [...race.racers].sort((a, b) => {
+    if (a.finished !== null || b.finished !== null) return (a.finished ?? 1e9) - (b.finished ?? 1e9);
+    return b.s - a.s;
+  });
+  order.forEach((r, i) => { r.place = i + 1; });
+}
+
+/** Advance one fixed step. inputs[i] overrides racer i; racers without one drive themselves. */
+export function stepRace(race, inputs = [], dt = STEP) {
+  const before = race.time; race.time += dt;
+  if (before < 0 && race.time >= 0) emit(race, 'go');
+  else if (race.time < 0 && Math.ceil(-before) !== Math.ceil(-race.time)) emit(race, 'count', null, { n: Math.ceil(-race.time) });
+  for (const b of race.boxes) b.off = Math.max(0, b.off - dt);
+  for (const r of race.racers) drive(race, r, r.finished !== null || !inputs[r.index] ? botInput(race, r) : inputs[r.index], dt);
+  if (race.time >= 0) { projectiles(race, dt); contacts(race); standings(race); }
+}
+
+/** Times for everyone, estimating those still on the road. */
+export function results(race) {
+  const total = race.laps * race.track.len;
+  return [...race.racers]
+    .map((r) => ({ index: r.index, id: r.id, time: r.finished ?? race.time + Math.max(0, total - progress(race, r)) / Math.max(12, r.stats.top * 0.9), done: r.finished !== null }))
+    .sort((a, b) => a.time - b.time);
+}

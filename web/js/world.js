@@ -1,0 +1,184 @@
+// Draws a race: the Puncak Beku scenery, the karts, effects and the chase camera. Rules live in sim.js.
+import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+import { U, MOON, clamp, lerp, smooth, streamLamps, rng } from './common.js';
+import { buildLand, onTrack, height } from './land.js';
+import { buildSky } from './sky.js';
+import { buildProps } from './props.js';
+import { halos, mist, snowfall, Puffs } from './fx.js';
+import { makeRacer } from './racers.js';
+import { createLite, prepareRacer, lookRacer } from './lite.js';
+
+const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), up = V(0, 1, 0);
+export const QUALITY = {
+  high: { trees: 500, crowd: 30, mirror: 512, snow: 1500, shadow: 2048, full: 1 },
+  mid: { trees: 380, crowd: 22, mirror: 384, snow: 900, shadow: 1024 },
+  low: { trees: 240, crowd: 14, mirror: 0, snow: 500, shadow: 1024 },
+};
+/* Detail steps, lightest first. 0-3 use the light look (lite.js), 4-5 the full one. */
+export const LEVELS = [
+  { lite: 1, px: 0.60, msaa: 0, bloom: 0, mirror: 0, shadow: 0, trees: 0.35, reach: 0.45, snow: 0, lamps: 0, spray: 0.3, field: 70 },
+  { lite: 1, px: 0.80, msaa: 0, bloom: 0, mirror: 0, shadow: 0, trees: 0.45, reach: 0.60, snow: 0, lamps: 0, spray: 0.45, field: 100 },
+  { lite: 1, px: 1.00, msaa: 0, bloom: 0, mirror: 0, shadow: 0, trees: 0.60, reach: 0.75, snow: 0.2, lamps: 0, spray: 0.6, field: 140 },
+  { lite: 1, px: 1.35, msaa: 0, bloom: 0, mirror: 0, shadow: 0, trees: 0.80, reach: 0.90, snow: 0.35, lamps: 0, spray: 0.8, field: 180 },
+  { lite: 0, px: 1.00, msaa: 2, bloom: 1, mirror: 0, shadow: 3, trees: 0.75, reach: 0.85, snow: 0.75, lamps: 6, spray: 0.85, field: 160 },
+  { lite: 0, px: 1.60, msaa: 4, bloom: 1, mirror: 2, shadow: 1, trees: 1, reach: 1, snow: 1, lamps: 8, spray: 1, field: 400 },
+];
+const Grade = {
+  uniforms: { tDiffuse: { value: null }, uT: { value: 0 }, uFade: { value: 1 } },
+  vertexShader: 'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+  fragmentShader: `varying vec2 vUv;uniform sampler2D tDiffuse;uniform float uT,uFade;
+  vec3 aces(vec3 v){v=mat3(.59719,.07600,.02840,.35458,.90834,.13383,.04823,.01566,.83777)*v;vec3 a=v*(v+.0245786)-.000090537,b=v*(.983729*v+.4329510)+.238081;v=a/b;return clamp(mat3(1.60475,-.10208,-.00327,-.53108,1.10813,-.07276,-.07367,-.00605,1.07602)*v,0.,1.);}
+  void main(){vec3 c=max(texture2D(tDiffuse,vUv).rgb,0.);vec2 q=vUv-.5;
+   c*=1.-dot(q,q)*.75;c=aces(c*1.18);
+   float l=dot(c,vec3(.2,.7,.1));c=mix(vec3(l),c,1.10);c=mix(c,c*vec3(.94,.98,1.07),1.-l);
+   c=mix(c*12.92,1.055*pow(max(c,1e-5),vec3(1./2.4))-.055,step(.0031308,c));
+   c+=(fract(sin(dot(gl_FragCoord.xy+uT*61.,vec2(12.9898,78.233)))*43758.5453)-.5)/160.;
+   gl_FragColor=vec4(c*uFade,1.);}`,
+};
+
+/* Things the race leaves on the road. */
+function itemKit(scene, boxes) {
+  const n = boxes.length, ice = new THREE.InstancedMesh(new THREE.BoxGeometry(1.15, 1.15, 1.15), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.25, 1.1, 1.9), transparent: true, opacity: 0.38, depthWrite: false }), n);
+  const edges = new THREE.InstancedMesh(new THREE.BoxGeometry(1.2, 1.2, 1.2), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.7, 2.4, 3.2), wireframe: true }), n);
+  const core = new THREE.InstancedMesh(new THREE.OctahedronGeometry(0.36), new THREE.MeshBasicMaterial({ color: new THREE.Color(3.4, 2.4, 0.7) }), n);
+  for (const m of [ice, edges, core]) { m.frustumCulled = false; scene.add(m); }
+  const base = boxes.map((b) => onTrack(b.s, b.x, 1.0).p.clone()), M = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), p = V(), s = V();
+  const ball = new THREE.SphereGeometry(0.5, 16, 12), ballMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.5, 2.0, 2.6) }), shots = new Map();
+  const spike = new THREE.ConeGeometry(0.3, 1.1, 6).translate(0, 0.55, 0), mineMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.6, 0.35, 0.75) }), mines = new Map();
+  const sync = (live, pool, make, place) => {
+    const seen = new Set();
+    for (const it of live) { let m = pool.get(it.id); if (!m) { m = make(); scene.add(m); pool.set(it.id, m); } seen.add(it.id); place(m, it); }
+    for (const [id, m] of pool) if (!seen.has(id)) { scene.remove(m); pool.delete(id); }
+  };
+  return {
+    update(race, t) {
+      race.boxes.forEach((b, i) => {
+        const k = b.off > 0 ? 0 : 1; p.copy(base[i]); p.y += Math.sin(t * 2.4 + i) * 0.14; e.set(t * 0.7 + i, t * 1.1 + i * 2, 0.4); s.setScalar(k || 0.0001); M.compose(p, q.setFromEuler(e), s); ice.setMatrixAt(i, M); edges.setMatrixAt(i, M); core.setMatrixAt(i, M);
+      });
+      ice.instanceMatrix.needsUpdate = edges.instanceMatrix.needsUpdate = core.instanceMatrix.needsUpdate = true;
+      sync(race.shots, shots, () => new THREE.Mesh(ball, ballMat), (m, it) => { onTrack(it.s, it.x, 0.65, m.userData.o || (m.userData.o = {})); m.position.copy(m.userData.o.p); m.rotation.x = t * 14; });
+      sync(race.mines, mines, () => { const g = new THREE.Group(); for (const [x, z, h, a] of [[0, 0, 1, 0], [0.38, 0.1, 0.65, -0.45], [-0.34, -0.12, 0.7, 0.5], [0.05, -0.38, 0.55, 0.2]]) { const c = new THREE.Mesh(spike, mineMat); c.position.set(x, 0, z); c.scale.setScalar(h); c.rotation.z = a; g.add(c); } return g; }, (m, it) => { onTrack(it.s, it.x, 0.02, m.userData.o || (m.userData.o = {})); m.position.copy(m.userData.o.p); });
+    },
+    positions: () => [...shots.values()].map((m) => m.position),
+  };
+}
+
+export async function createWorld(renderer, q = 'high', boxes = [], progress = () => {}) {
+  const Q = QUALITY[q], scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(60, 1.7, 0.25, 5200), wait = () => new Promise((r) => setTimeout(r, 0));
+  renderer.toneMapping = THREE.NoToneMapping; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
+  progress(0.06, 'Menyalakan aurora'); await wait(); const { sky, moon } = buildSky(scene, renderer);
+  moon.castShadow = true; moon.shadow.mapSize.set(Q.shadow, Q.shadow); Object.assign(moon.shadow.camera, { left: -52, right: 52, top: 52, bottom: -52, near: 20, far: 420 }); moon.shadow.normalBias = 0.12; moon.shadow.bias = -0.0004; moon.shadow.radius = 2;
+  progress(0.18, 'Memahat gunung es'); await wait(); const land = buildLand(scene, Q);
+  progress(0.42, 'Menyusun desa dan hutan'); await wait(); const props = buildProps(scene, Q, land);
+  const fog = mist(props.mists); fog.userData.mist = true; scene.add(halos(props.glows), fog); const snow = snowfall(Q.snow); scene.add(snow);
+  const items = itemKit(scene, boxes);
+  const spray = new Puffs(900, false), sparks = new Puffs(320, true); scene.add(spray.mesh, sparks.mesh);
+  const beam = new THREE.SpotLight(new THREE.Color(1, 0.80, 0.52), 60, 42, 0.56, 1, 1.7); scene.add(beam, beam.target);
+  const fill = new THREE.AmbientLight(new THREE.Color(0.55, 0.68, 1.0), 0); scene.add(fill);
+  const lite = createLite(renderer, scene, { sky }), mistMesh = scene.children.find((o) => o.userData.mist);
+  const rnd = rng(77), tmp = V(), v2 = V(), M = new THREE.Matrix4(), yawQ = new THREE.Quaternion();
+
+  /* Karts are built once per driver and kart, then reused for the next race. */
+  const cache = new Map(); let field = [], me = 0;
+  async function setField(list, player, note = () => {}) {
+    field.forEach((c) => scene.remove(c.r.group)); field = []; me = player;
+    for (let i = 0; i < list.length; i++) {
+      const { id, kart } = list[i], full = !!Q.full && i === player, key = `${id}|${kart}|${full}`;
+      note(0.62 + (0.34 * i) / list.length, 'Memanggil para pembalap'); await wait();
+      let r = cache.get(key); if (!r) { r = prepareRacer(await makeRacer(i, { id, kart, full })); cache.set(key, r); }
+      lookRacer(r, !!L.lite); scene.add(r.group); field.push({ r, f: {}, k: 0, em: 0, sp: 0, eye: V(), lastYaw: 0 });
+    }
+  }
+
+  const o1 = {}, o2 = {}, fwd = V(), off = V(), look = V(), camOff = V(), camTar = V();
+  let camYaw = 0, camFresh = true, fade = 0, shake = 0, time = 0;
+  function reset() { camFresh = true; fade = 0; shake = 0; camYaw = 0; spray.b.fill(-99); sparks.b.fill(-99); spray.dirty = sparks.dirty = true; }
+
+  function pose(c, view, dt, race) {
+    const { s, x, psi, yaw } = view, r = c.sim;
+    const f = onTrack(s, x, 0.03, c.f), face = psi + yaw; M.makeBasis(tmp.copy(f.r).negate(), f.u, f.t);
+    c.r.group.quaternion.setFromRotationMatrix(M).multiply(yawQ.setFromAxisAngle(up, -face)); c.r.group.position.copy(f.p);
+    const speed = Math.abs(r.v), bend = -r.turnRate * 0.045; c.k += (bend - c.k) * Math.min(1, dt * 5);
+    // eyes follow the road ahead, or a rival close by
+    let target = null; for (const o of field) if (o !== c && o.sim && Math.abs(o.sim.s - r.s) < 9 && Math.sin(time * 0.7 + r.index) > 0.55) target = o.r.group.position;
+    if (target) look.copy(target).y += 1.2; else look.copy(onTrack(s + 13, x * 0.4, 1.3, o1).p);
+    c.eye.lerp(look, c.eye.lengthSq() ? Math.min(1, dt * 9) : 1); if (c.eye.distanceTo(f.p) > 40) c.eye.copy(look);
+    if (r.finished !== null && !c.cheered) { c.cheered = true; c.r.driver.cheer(); }
+    if (race.time < 0) c.cheered = false;
+    c.r.update(dt, { k: c.k, drift: r.drift ? r.drift * 0.45 : 0, speed: r.v, t: time + r.index * 7, boost: Math.min(1, r.boost), lookAt: c.eye });
+    if (!c.r.group.visible || dt <= 0) return;
+
+    const L = LEVELS[level], mine = r.index === me, slide = r.drift !== 0 || r.spin > 0;
+    const amt = (0.22 + (slide ? 1.3 : 0)) * Math.min(1, speed / 18) * L.spray * (mine ? 1 : 0.55);
+    c.em += dt * (q === 'low' ? 24 : 50) * amt;
+    while (c.em > 1) { c.em--; const sd = rnd() > 0.5 ? 1 : -1; tmp.set(sd * c.r.rear.x + (rnd() - 0.5) * 0.3, 0.10, c.r.rear.z - 0.3).applyQuaternion(c.r.group.quaternion).add(f.p); v2.copy(f.t).multiplyScalar(r.v * (0.25 + rnd() * 0.3)).addScaledVector(f.r, -(r.drift || 0) * 6 * (0.6 + rnd()) + sd * 1.2 + (rnd() - 0.5) * 2).addScaledVector(f.u, 1.4 + rnd() * 2.4 + (slide ? 1.6 : 0)); spray.emit(tmp, v2, 0.4 + rnd() * 0.6 + (slide ? 0.5 : 0), [0.22, 0.31, 0.48], 0.45 + rnd() * 0.6); }
+    if (r.drift) {
+      // blue while charging, orange when turbo is ready, pink on the second and third
+      const ready = r.charge >= 0.55 && !r.missed && r.chain < 3, col = r.missed || r.chain >= 3 ? [0.3, 0.35, 0.45] : ready ? (r.chain ? [1.0, 0.12, 0.55] : [1.0, 0.42, 0.06]) : [0.20, 0.70, 1.0];
+      c.sp += dt * (ready ? 90 : 45) * (mine ? 1 : 0.4) * L.spray;
+      while (c.sp > 1) { c.sp--; const sd = rnd() > 0.5 ? 1 : -1; tmp.set(sd * c.r.rear.x, 0.09, c.r.rear.z - 0.25).applyQuaternion(c.r.group.quaternion).add(f.p); v2.copy(f.t).multiplyScalar(r.v * 0.5).addScaledVector(f.r, (rnd() - 0.5) * 7 - r.drift * 5).addScaledVector(f.u, 1.5 + rnd() * 3.4); sparks.emit(tmp, v2, (ready ? 0.075 : 0.05) + rnd() * 0.04, col, 0.22 + rnd() * 0.3); }
+    }
+  }
+
+  function camera(race, view, dt) {
+    const c = field[me], r = c.sim, v = view[me], p = c.r.group.position, f = onTrack(v.s, v.x, 0, o2);
+    const k = camFresh ? 1 : 1 - Math.exp(-dt * 6);
+    camYaw += ((r.spin > 0 ? 0 : v.psi * 0.7 + r.drift * 0.16) - camYaw) * k;
+    fwd.copy(f.t).applyAxisAngle(f.u, -camYaw);
+    let back = 5.8, high = 2.85, turn = 0, aimAhead = 6.5;
+    if (race.time < 0) { // swing round from the front during the countdown
+      const t = smooth(0, 1, clamp((race.time + 3) / 2.7)); turn = (1 - t) * 2.7; back = lerp(6.4, back, t); high = lerp(1.4, high, t); aimAhead = lerp(0, aimAhead, t);
+    } else if (r.finished !== null) { turn = Math.min(2.4, (race.time - r.finished) * 0.7); back = 6.6; aimAhead = 1; }
+    off.copy(fwd).multiplyScalar(-back).applyAxisAngle(f.u, turn).addScaledVector(f.u, high);
+    camOff.lerp(off, camFresh ? 1 : 1 - Math.exp(-dt * 12)); camTar.lerp(look.copy(fwd).multiplyScalar(aimAhead).addScaledVector(f.u, 1.15), camFresh ? 1 : 1 - Math.exp(-dt * 10)); camFresh = false;
+    cam.position.copy(p).add(camOff); cam.position.y = Math.max(cam.position.y, height(cam.position.x, cam.position.z) + 0.8);
+    if (shake > 0) { shake = Math.max(0, shake - dt * 2.5); cam.position.x += (rnd() - 0.5) * shake * 0.5; cam.position.y += (rnd() - 0.5) * shake * 0.4; }
+    cam.lookAt(look.copy(p).add(camTar));
+    const base = cam.aspect < 1 ? 78 : 62, want = base + Math.min(1, r.boost) * 10 + clamp(r.v / 27) * 3; cam.fov += (want - cam.fov) * Math.min(1, dt * 6);
+    cam.rotateZ(clamp(-r.turnRate * 0.012, -0.035, 0.035)); cam.updateProjectionMatrix();
+    fade = Math.min(1, fade + dt * 2.5);
+  }
+
+  /* Picture chain: HDR scene, light bloom, then one grading pass. */
+  const rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 0 }), comp = new EffectComposer(renderer, rt), bloom = new UnrealBloomPass(new THREE.Vector2(4, 4), 0.42, 0.55, 0.92), grade = new ShaderPass(Grade);
+  comp.addPass(new RenderPass(scene, cam)); comp.addPass(bloom); comp.addPass(grade); grade.needsSwap = false; const bs = bloom.setSize.bind(bloom); bloom.setSize = (w, h) => bs(Math.ceil(w / 2), Math.ceil(h / 2));
+  let L = LEVELS[4], level = 4, tick = 0, cullAt = 0, size = [2, 2, 1]; const fr = new THREE.Frustum(), pv = new THREE.Matrix4(), ball = new THREE.Sphere(V(), 2.6); props.heavy.push(snow, spray.mesh, sparks.mesh);
+  const focus = V(), sf = V(), dir = V();
+
+  return {
+    scene, cam, setField, reset,
+    bump(x) { shake = Math.max(shake, x); },
+    get level() { return level; },
+    setLevel(n) {
+      level = clamp(n, 0, LEVELS.length - 1); L = LEVELS[level]; const t = comp.renderTarget2; if (t.samples !== L.msaa) { t.samples = L.msaa; t.dispose(); }
+      props.mirror.set(!L.lite && Q.mirror ? L.mirror : 0); lite.set(!!L.lite, L.reach); field.forEach((c) => lookRacer(c.r, !!L.lite));
+      if (mistMesh) mistMesh.visible = !L.lite; moon.castShadow = !L.lite; renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = true;
+      beam.visible = !L.lite; fill.intensity = L.lite ? 1.1 : 0; U.uLN.value = L.lamps; U.uFine.value = L.lite ? 0 : 1; snow.visible = L.snow > 0; snow.geometry.instanceCount = Math.round(Q.snow * L.snow); cullAt = 0; this.resize(...size);
+    },
+    resize(w, h, dpr) { size = [w, h, dpr]; const px = Math.min(dpr, L.px, Math.sqrt(2.6e6 / (w * h))); cam.aspect = w / h; cam.updateProjectionMatrix(); renderer.setPixelRatio(px); renderer.setSize(w, h, false); comp.setPixelRatio(px); comp.setSize(w, h); },
+    /** view[i] = smoothed {s, x, psi, yaw} of race.racers[i] */
+    step(race, view, dt) {
+      time += dt; U.uTime.value = time; if (dt) props.update(time);
+      field.forEach((c, i) => { c.sim = race.racers[i]; });
+      field.forEach((c, i) => pose(c, view[i], dt, race));
+      items.update(race, time);
+      if (dt) { for (const q2 of items.positions()) spray.emit(q2, v2.set((rnd() - 0.5) * 2, rnd(), (rnd() - 0.5) * 2), 0.6, [0.45, 0.6, 0.85], 0.4); camera(race, view, dt); }
+      spray.flush(); sparks.flush();
+      const hero = field[me].r.group, hp = hero.position;
+      cam.updateMatrixWorld(); sky.position.copy(cam.position); cam.getWorldDirection(dir); focus.copy(cam.position).addScaledVector(dir, 30); if (hp.distanceTo(cam.position) < 40) focus.lerp(hp, 0.7);
+      tick++; if (!L.lite && (tick % 2 || U.uLN.value > 5)) streamLamps(focus);
+      if (L.lite && tick % 2) moon.target.position.set(0, 0, 0), moon.position.copy(MOON).multiplyScalar(200);
+      if (L.shadow && tick % L.shadow === 0) { const g = 1.625; sf.set(Math.round(focus.x / g) * g, focus.y, Math.round(focus.z / g) * g); moon.target.position.copy(sf); moon.position.copy(sf).addScaledVector(MOON, 200); renderer.shadowMap.needsUpdate = true; }
+      pv.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse.copy(cam.matrixWorld).invert()); fr.setFromProjectionMatrix(pv); field.forEach((c, i) => { ball.center.copy(c.r.group.position); const far = c.r.group.position.distanceTo(cam.position); c.r.group.visible = i === me || (far < L.field && far > 3.6 && fr.intersectsSphere(ball)); });
+      if (tick >= cullAt) { cullAt = tick + 6; const ht = Math.tan((cam.fov * Math.PI) / 360); props.cull(cam.position, dir, Math.cos(Math.atan(ht * Math.hypot(1, cam.aspect)) + 0.10), L.trees, L.reach); }
+      beam.position.set(0, 0.85, 1.5).applyQuaternion(hero.quaternion).add(hp); beam.target.position.set(0, -0.6, 11).applyQuaternion(hero.quaternion).add(hp);
+    },
+    async warm() { if (renderer.compileAsync) await renderer.compileAsync(scene, cam); },
+    draw() { if (L.lite) { renderer.setRenderTarget(null); renderer.render(scene, cam); return; } grade.uniforms.uT.value = time % 7; grade.uniforms.uFade.value = fade; comp.render(); },
+    info() { return renderer.info; },
+  };
+}
