@@ -1,5 +1,11 @@
 // All sound is made on the spot with WebAudio, so there are no files to load.
+import { createBand, stepTime } from './music.js';
+import { SONGS } from './songs.js';
+
 let ctx = null, master, engine, engineGain, engineFilter, hiss, hissGain, muted = false;
+// music: which song is wanted, and where in it we are
+let band, tunes, tune = null, at = 0, next = 0, rate = 1, held = false, musicOn = true;
+const MUSIC = 0.55;
 
 export function unlock() {
   if (ctx) { if (ctx.state === 'suspended') ctx.resume().catch(() => {}); return; }
@@ -13,11 +19,26 @@ export function unlock() {
     engine.connect(engineFilter).connect(engineGain).connect(master); engine.start();
     const n = ctx.sampleRate, buf = ctx.createBuffer(1, n, n), d = buf.getChannelData(0); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
     hiss = ctx.createBufferSource(); hiss.buffer = buf; hiss.loop = true;
-    const band = ctx.createBiquadFilter(); band.type = 'bandpass'; band.frequency.value = 2600; band.Q.value = 0.8;
+    const band_ = ctx.createBiquadFilter(); band_.type = 'bandpass'; band_.frequency.value = 2600; band_.Q.value = 0.8;
     hissGain = ctx.createGain(); hissGain.gain.value = 0;
-    hiss.connect(band).connect(hissGain).connect(master); hiss.start();
+    hiss.connect(band_).connect(hissGain).connect(master); hiss.start();
+    tunes = ctx.createGain(); tunes.gain.value = musicOn ? MUSIC : 0; tunes.connect(master);
+    band = createBand(ctx, tunes);
+    setInterval(pump, 90);
+    document.addEventListener('visibilitychange', () => { (document.hidden ? ctx.suspend() : ctx.resume()).catch(() => {}); });
   } catch { ctx = null; }
 }
+// notes are booked a little ahead of the clock, so a busy frame doesn't make the tune stumble
+function pump() {
+  if (!ctx || !tune || held || muted || !musicOn || ctx.state !== 'running') return;
+  const now = ctx.currentTime; if (next < now - 0.05) next = now + 0.05;
+  while (next < now + 0.4) { band(SONGS[tune], at++, next); next += stepTime(SONGS[tune], rate); }
+}
+/** play this song from the top (null = silence). Asking for the one already playing changes nothing. */
+export function song(name, delay = 0) { if (name === tune) return; tune = name; at = 0; rate = 1; held = false; next = ctx ? ctx.currentTime + 0.08 + delay : 0; }
+export function hold(v) { held = v; }
+export function tempo(v) { rate = v; }
+export function setMusic(v) { musicOn = v; if (tunes) tunes.gain.value = v ? MUSIC : 0; }
 export function setMuted(v) { muted = v; if (ctx) master.gain.value = v ? 0 : 0.7; }
 export function motor(speed, drifting, boosting, on) {
   if (!ctx) return;
@@ -46,4 +67,8 @@ export const sfx = {
   bump: () => tone(110, 0.1, { to: 60, type: 'triangle', gain: 0.18 }),
   lap: () => [523, 784].forEach((f, i) => tone(f, 0.16, { when: i * 0.11 })),
   finish: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, i === 3 ? 0.5 : 0.14, { when: i * 0.13 })),
+  win: () => [[523, 0], [523, .14], [523, .28], [659, .42], [784, .7], [659, .92], [1047, 1.1]].forEach(([f, when]) => tone(f, when > 1 ? 0.8 : 0.16, { when, gain: 0.1 })),
+  ready: () => tone(1180, 0.12, { type: 'triangle', to: 1760, gain: 0.14 }),
+  pass: () => [784, 1175].forEach((f, i) => tone(f, 0.08, { when: i * 0.06, type: 'triangle', gain: 0.12 })),
+  click: () => tone(620, 0.06, { type: 'triangle', to: 840, gain: 0.1 }),
 };

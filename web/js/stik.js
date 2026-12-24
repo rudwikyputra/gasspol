@@ -32,9 +32,13 @@ setInterval(() => { if (racing && performance.now() - sentAt > 200) send(); }, 2
 setInterval(() => { if (joined && !racing) link?.send({ k: 'ping' }); }, 2000);
 
 function chips() {
-  const one = (key, x) => `<button type="button" data-${key}="${x.id}" aria-pressed="${pick[key] === x.id}">${x.color ? `<i style="background:${x.color}"></i>` : ''}${x.name}</button>`;
-  $('drivers').innerHTML = DRIVER_LIST.map((d) => one('driver', d)).join('');
-  $('karts').innerHTML = KART_LIST.map((k) => one('kart', k)).join('');
+  // built once and then only marked, so the pictures don't flash on every tap
+  const one = (key, x) => `<button type="button" data-${key}="${x.id}"><img src="img/pick/${x.id}.webp" alt="" width="320" height="320"><span>${x.name}</span></button>`;
+  if (!$('drivers').childElementCount) {
+    $('drivers').innerHTML = DRIVER_LIST.map((d) => one('driver', d)).join('');
+    $('karts').innerHTML = KART_LIST.map((k) => one('kart', k)).join('');
+  }
+  for (const key of ['driver', 'kart']) for (const b of document.querySelectorAll(`[data-${key}]`)) b.setAttribute('aria-pressed', b.dataset[key] === pick[key]);
 }
 const say = (text) => { $('status').textContent = text; };
 function view(name) {

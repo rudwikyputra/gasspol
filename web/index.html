@@ -40,9 +40,9 @@ canvas#garage{cursor:grab}canvas#garage:active{cursor:grabbing}
 .pick{display:grid;gap:8px;justify-items:end}
 .row{display:flex;gap:7px}
 .row button{background:none;border:0;padding:0;width:72px;display:block;min-height:0;text-align:center}
-.row canvas{display:block;width:100%;aspect-ratio:1;border-radius:14px;background:#2c5359;border:3px solid #ffffff2e;transition:border-color .15s,transform .15s}
+.row img{display:block;width:100%;height:auto;aspect-ratio:1;border-radius:14px;background:#2c5359;border:3px solid #ffffff2e;transition:border-color .15s,transform .15s}
 .row button[aria-pressed=true]{background:none;color:var(--ice)}
-.row button[aria-pressed=true] canvas{border-color:var(--lamp);transform:translateY(-4px)}
+.row button[aria-pressed=true] img{border-color:var(--lamp);transform:translateY(-4px)}
 .row button:not(.on){opacity:.55}
 .row span{display:block;font-size:12px;line-height:1.15;padding-top:4px}
 #start{display:flex;gap:12px;align-items:center;justify-content:flex-end;flex-wrap:wrap}
@@ -58,6 +58,8 @@ canvas#garage{cursor:grab}canvas#garage:active{cursor:grabbing}
 #time{font:400 28px/1.1 "Lilita One",sans-serif;font-variant-numeric:tabular-nums}
 #best,#fps{font-size:13px;opacity:.85}
 #pausebtn{right:var(--sr);top:var(--st);pointer-events:auto;background:var(--panel)}
+#hud-mute{right:calc(var(--sr) + 52px);top:var(--st);pointer-events:auto}
+.speaker{padding:0;width:44px;background:var(--panel)}.speaker[aria-pressed=true]{background:var(--panel);color:var(--ice);border-color:var(--line)}.speaker[aria-pressed=true] .off,.speaker[aria-pressed=false] .on{display:none}
 #map{left:var(--sl);bottom:var(--sb);width:clamp(120px,17cqw,190px);aspect-ratio:1;opacity:.92}
 #note{left:50%;top:24%;transform:translateX(-50%);width:min(94cqw,640px);text-align:center;font:400 clamp(24px,4.4cqw,40px)/1.15 "Lilita One",sans-serif}
 #note.big{font-size:clamp(54px,12cqw,120px);top:20%}
@@ -85,6 +87,7 @@ canvas#garage{cursor:grab}canvas#garage:active{cursor:grabbing}
 #hud.split>#rank,#hud.split>#item,#hud.split>#drift,#hud.split>#keys,#hud.split>#touch{display:none}
 /* the middle column stays free for the pause button, clock and map; each picture writes on its outer side */
 #hud.split>#pausebtn{right:auto;left:50%;transform:translateX(-50%)}
+#hud.split>#hud-mute{right:auto;left:calc(50% + 28px)}
 #hud.split>#clock{left:50%;right:auto;top:calc(var(--st) + 48px);transform:translateX(-50%);text-align:center}#hud.split #best{display:none}
 #hud.split>#map{left:50%;top:50%;bottom:auto;transform:translate(-50%,-50%);width:clamp(110px,14cqw,180px)}
 #split{position:absolute;inset:0}
@@ -136,6 +139,7 @@ li.me{background:var(--lamp);color:#1d1030}
   <div id="top">
     <h1>Gasspol</h1>
     <div class="opts">
+      <button class="speaker" data-mute aria-label="Suara" aria-pressed="true"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor"/><path class="on" d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/><path class="off" d="M16 9l6 6M22 9l-6 6"/></svg></button>
       <div class="seg" id="tracks" role="group" aria-label="Lintasan"></div>
       <div class="seg" id="diffs" role="group" aria-label="Tingkat lawan"><button data-diff="santai">Santai</button><button data-diff="normal">Normal</button><button data-diff="ngebut">Ngebut</button></div>
       <div class="seg" role="group" aria-label="Grafis"><button data-gfx="auto">Grafis otomatis</button><button data-gfx="ringan">Ringan</button><button data-gfx="tinggi">Tinggi</button></div>
@@ -158,6 +162,7 @@ li.me{background:var(--lamp);color:#1d1030}
   <div id="rank"><span id="place">1</span><span id="of">/6</span><div id="lap">Lap 1/3</div><div id="fps"></div></div>
   <div id="clock"><div id="time">0:00.00</div><div id="best"></div></div>
   <button id="pausebtn" aria-label="Jeda">II</button>
+  <button id="hud-mute" class="speaker" data-mute aria-label="Suara" aria-pressed="true"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor"/><path class="on" d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/><path class="off" d="M16 9l6 6M22 9l-6 6"/></svg></button>
   <canvas id="map" aria-label="Peta lintasan"></canvas>
   <div id="note" role="status"></div>
   <button id="item" data-kind=""><span id="item-icon"></span><span id="item-name">Kosong</span></button>
@@ -202,7 +207,7 @@ li.me{background:var(--lamp);color:#1d1030}
     <h2>Jeda</h2>
     <button id="resume" class="primary">Lanjut</button>
     <div class="line"><div class="seg" role="group" aria-label="Grafis"><button data-gfx="auto">Otomatis</button><button data-gfx="ringan">Ringan</button><button data-gfx="tinggi">Tinggi</button></div></div>
-    <div class="line"><button id="o-sound">Suara</button><button id="o-fps">Tampilkan fps</button></div>
+    <div class="line"><button id="o-sound">Suara</button><button id="o-music">Musik</button><button id="o-fps">Tampilkan fps</button></div>
     <div class="line"><button id="restart">Ulangi balapan</button><button id="back">Ke garasi</button></div>
     <p class="small">Keyboard: ↑ gas, ← → belok, ↓ rem, Spasi drift, Shift turbo, E item. Lepas drift atau tekan turbo saat bar oranye. Tekan gas pas hitungan 1 buat start cepat. Di HP: joystick buat belok, tahan GAS buat maju, geser ke DRIFT buat drift.</p>
   </div>
