@@ -1,7 +1,8 @@
 // The ground, the volcano, the road and the lahar.
 import * as THREE from 'three';
 import { U, clamp, lerp, smooth, noise, fbm, ridge } from '../../common.js';
-import { path, VOLCANO, RIVER, START } from './path.js';
+import { path, VOLCANO, RIVER, START, rules } from './path.js';
+import { nearCuts } from '../../path.js';
 import { color, mix, bake, tint, merge, solidMat } from './paint.js';
 
 const { F, N, LEN, onTrack } = path;
@@ -42,6 +43,7 @@ export function height(x, z) {
     open = smooth(10, 17, d);
     h = lerp(lerp(near - 0.9, broad - 1.6, open), h, smooth(11, 40, d));
   }
+  const [cd, cy] = nearCuts(rules.cuts, x, z); if (cd < 12) h = lerp(cy - 0.9, h, smooth(5, 12, cd));
   const r = riverInfo(x, z); if (r < 16) h = lerp(h - (open < 0.5 ? 9 : 6), h, smooth(4.5, 15, r)); // deeper under the bridge
   return h;
 }

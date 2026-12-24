@@ -8,6 +8,9 @@ import { U, clamp, lerp, smooth, rng } from './common.js';
 import { Puffs } from './fx.js';
 import { makeRacer } from './racers.js';
 import { prepareRacer, lookRacer, resetLite } from './lite.js';
+import { drawCuts } from './cuts.js';
+import { nearCuts } from './path.js';
+import { LANE } from './sim.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), up = V(0, 1, 0);
 export const QUALITY = {
@@ -72,6 +75,22 @@ export async function createWorld(renderer, q = 'high', track, progress = () => 
   const { onTrack, height, sky, sun, sunDir } = S;
   sun.castShadow = true; sun.shadow.mapSize.set(Q.shadow, Q.shadow);
   const items = itemKit(scene, track.rules.boxes, onTrack, S.itemLook);
+  drawCuts(scene, track, onTrack);
+  const cuts = track.rules.cuts || [], near = [0, 0];
+  /* Where a kart is drawn: `ahead` metres further on than its spot, x to the right, `lift` above the ground.
+     On a shortcut the lane is the road; far off the road the kart follows the ground. */
+  function place(v, ahead, x, lift, out) {
+    if (v.cut != null) {
+      const c = cuts[v.cut], d = v.cd + ahead;
+      return d <= c.len ? c.onTrack(d, x, lift, out) : onTrack(c.to + d - c.len, x, lift, out);
+    }
+    const f = onTrack(v.s + ahead, x, lift, out), off = Math.abs(x) - 6.2;
+    if (off > 0) {
+      const [d, y] = nearCuts(cuts, f.p.x, f.p.z, near), ground = d < LANE + 0.8 ? y + lift : clamp(height(f.p.x, f.p.z) + lift + 0.15, f.p.y - 2, f.p.y + 6);
+      f.p.y = lerp(f.p.y, ground, smooth(0, 1.6, off));
+    }
+    return f;
+  }
   const spray = new Puffs(900, false), sparks = new Puffs(320, true); scene.add(spray.mesh, sparks.mesh);
   const beam = new THREE.SpotLight(new THREE.Color(...S.beam.color), S.beam.power, 42, 0.56, 1, 1.7); scene.add(beam, beam.target);
   const fill = new THREE.AmbientLight(new THREE.Color(...S.fill.color), 0); scene.add(fill);
@@ -85,11 +104,17 @@ export async function createWorld(renderer, q = 'high', track, progress = () => 
     for (let i = 0; i < list.length; i++) {
       const { id, kart } = list[i], full = !!Q.full && humans.length === 1 && i === main, key = `${id}|${kart}|${full}`;
       note(0.62 + (0.34 * i) / list.length, 'Memanggil para pembalap'); await wait();
-      let r = cache.get(key); if (!r) { r = prepareRacer(await makeRacer(i, { id, kart, full, snow: S.racer.snow })); cache.set(key, r); }
+      let r = cache.get(key); if (!r) { r = prepareRacer(await makeRacer(i, { id, kart, full, snow: S.racer.snow })); r.aura = aura(); r.group.add(r.aura); cache.set(key, r); }
       lookRacer(r, !!L.lite); scene.add(r.group); field.push({ r, f: {}, k: 0, em: 0, sp: 0, eye: V(), lastYaw: 0 });
     }
     rigs = humans.map((i, n) => ({ i, cam: n ? cam.clone() : cam, rect: null, yaw: 0, fresh: true, fade: 0, shake: 0, off: V(), tar: V() }));
     layout();
+  }
+
+  /* The glow around a driver on an Extrajoss. */
+  function aura() {
+    const m = new THREE.Mesh(new THREE.SphereGeometry(1.4, 20, 14), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.6, 0.85, 0.1), transparent: true, opacity: 0.12, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.BackSide }));
+    m.position.y = 0.75; m.visible = false; return m;
   }
 
   const o1 = {}, o2 = {}, fwd = V(), off = V(), look = V();
@@ -97,13 +122,16 @@ export async function createWorld(renderer, q = 'high', track, progress = () => 
   function reset() { for (const g of rigs) { g.fresh = true; g.fade = 0; g.shake = 0; g.yaw = 0; } spray.b.fill(-99); sparks.b.fill(-99); spray.dirty = sparks.dirty = true; }
 
   function pose(c, view, dt, race) {
-    const { s, x, psi, yaw } = view, r = c.sim;
-    const f = onTrack(s, x, 0.03, c.f), face = psi + yaw; M.makeBasis(tmp.copy(f.r).negate(), f.u, f.t);
+    const { x, psi, yaw } = view, r = c.sim;
+    const f = place(view, 0, x, 0.03, c.f), face = psi + yaw; M.makeBasis(tmp.copy(f.r).negate(), f.u, f.t);
     c.r.group.quaternion.setFromRotationMatrix(M).multiply(yawQ.setFromAxisAngle(up, -face)); c.r.group.position.copy(f.p);
+    // an Extrajoss makes its driver bigger, with a pulsing glow
+    const joss = r.joss > 0 ? 1 : 0; c.big = (c.big || 0) + (joss - (c.big || 0)) * Math.min(1, dt * 7 || 0);
+    c.r.group.scale.setScalar(1 + c.big * 0.18); c.r.aura.visible = joss > 0; c.r.aura.scale.setScalar(1 + Math.sin(time * 18) * 0.08);
     const speed = Math.abs(r.v), bend = -r.turnRate * 0.045; c.k += (bend - c.k) * Math.min(1, dt * 5);
     // eyes follow the road ahead, or a rival close by
     let target = null; for (const o of field) if (o !== c && o.sim && Math.abs(o.sim.s - r.s) < 9 && Math.sin(time * 0.7 + r.index) > 0.55) target = o.r.group.position;
-    if (target) look.copy(target).y += 1.2; else look.copy(onTrack(s + 13, x * 0.4, 1.3, o1).p);
+    if (target) look.copy(target).y += 1.2; else look.copy(place(view, 13, x * 0.4, 1.3, o1).p);
     c.eye.lerp(look, c.eye.lengthSq() ? Math.min(1, dt * 9) : 1); if (c.eye.distanceTo(f.p) > 40) c.eye.copy(look);
     if (r.finished !== null && !c.cheered) { c.cheered = true; c.r.driver.cheer(); }
     if (race.time < 0) c.cheered = false;
@@ -111,7 +139,8 @@ export async function createWorld(renderer, q = 'high', track, progress = () => 
     if (!c.r.group.visible || dt <= 0) return;
 
     const L = LEVELS[level], mine = rigs.some((g) => g.i === r.index), slide = r.drift !== 0 || r.spin > 0;
-    const amt = (0.22 + (slide ? 1.3 : 0)) * Math.min(1, speed / 18) * L.spray * (mine ? 1 : 0.55);
+    if (joss) { c.jp = (c.jp || 0) + dt * 70 * (mine ? 1 : 0.4) * L.spray; while (c.jp > 1) { c.jp--; tmp.set((rnd() - 0.5) * 2.2, 0.3 + rnd() * 1.4, -0.4 - rnd()).applyQuaternion(c.r.group.quaternion).add(f.p); v2.copy(f.t).multiplyScalar(r.v * 0.55).addScaledVector(f.u, 1 + rnd() * 3); sparks.emit(tmp, v2, 0.09 + rnd() * 0.07, rnd() > 0.5 ? [1.0, 0.75, 0.08] : [0.35, 1.0, 0.45], 0.3 + rnd() * 0.3); } }
+    const amt = (0.22 + (slide ? 1.3 : 0) + (r.cut === null && Math.abs(r.x) > 6.2 ? 1.8 : 0)) * Math.min(1, speed / 18) * L.spray * (mine ? 1 : 0.55);
     c.em += dt * (q === 'low' ? 24 : 50) * amt;
     while (c.em > 1) { c.em--; const sd = rnd() > 0.5 ? 1 : -1; tmp.set(sd * c.r.rear.x + (rnd() - 0.5) * 0.3, 0.10, c.r.rear.z - 0.3).applyQuaternion(c.r.group.quaternion).add(f.p); v2.copy(f.t).multiplyScalar(r.v * (0.25 + rnd() * 0.3)).addScaledVector(f.r, -(r.drift || 0) * 6 * (0.6 + rnd()) + sd * 1.2 + (rnd() - 0.5) * 2).addScaledVector(f.u, 1.4 + rnd() * 2.4 + (slide ? 1.6 : 0)); spray.emit(tmp, v2, 0.4 + rnd() * 0.6 + (slide ? 0.5 : 0), S.spray, 0.45 + rnd() * 0.6); }
     if (r.drift) {
@@ -123,8 +152,9 @@ export async function createWorld(renderer, q = 'high', track, progress = () => 
   }
 
   function camera(g, race, view, dt) {
-    const c = field[g.i], r = c.sim, v = view[g.i], p = c.r.group.position, f = onTrack(v.s, v.x, 0, o2), lens = g.cam;
-    const k = g.fresh ? 1 : 1 - Math.exp(-dt * 6);
+    const c = field[g.i], r = c.sim, v = view[g.i], p = c.r.group.position, f = place(v, 0, v.x, 0, o2), lens = g.cam;
+    // getting on or off a shortcut changes what psi is measured from: follow at once
+    const k = g.fresh || g.cut !== v.cut ? 1 : 1 - Math.exp(-dt * 6); g.cut = v.cut;
     g.yaw += ((r.spin > 0 ? 0 : v.psi * 0.7 + r.drift * 0.16) - g.yaw) * k;
     fwd.copy(f.t).applyAxisAngle(f.u, -g.yaw);
     let back = 5.8, high = 2.85, turn = 0, aimAhead = 6.5;
@@ -136,7 +166,7 @@ export async function createWorld(renderer, q = 'high', track, progress = () => 
     lens.position.copy(p).add(g.off); lens.position.y = Math.max(lens.position.y, height(lens.position.x, lens.position.z) + 0.8);
     if (g.shake > 0) { g.shake = Math.max(0, g.shake - dt * 2.5); lens.position.x += (rnd() - 0.5) * g.shake * 0.5; lens.position.y += (rnd() - 0.5) * g.shake * 0.4; }
     lens.lookAt(look.copy(p).add(g.tar));
-    const base = lens.aspect < 1 ? 78 : lens.aspect > 2.4 ? 50 : 62, want = base + Math.min(1, r.boost) * 10 + clamp(r.v / 27) * 3; lens.fov += (want - lens.fov) * Math.min(1, dt * 6);
+    const base = lens.aspect < 1 ? 78 : lens.aspect > 2.4 ? 50 : 62, want = base + Math.min(1, r.boost) * 10 + clamp(r.v / 27) * 3 + (r.joss > 0 ? 7 : 0); lens.fov += (want - lens.fov) * Math.min(1, dt * 6);
     lens.rotateZ(clamp(-r.turnRate * 0.012, -0.035, 0.035)); lens.updateProjectionMatrix();
     g.fade = Math.min(1, g.fade + dt * 2.5);
   }
@@ -158,6 +188,17 @@ export async function createWorld(renderer, q = 'high', track, progress = () => 
   const rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 0 }), comp = new EffectComposer(renderer, rt), bloom = new UnrealBloomPass(new THREE.Vector2(4, 4), ...S.bloom), grade = new ShaderPass(Grade);
   grade.uniforms.uTint.value.set(...S.tint); grade.uniforms.uFilm.value = S.filmic === false ? 0 : 1; grade.uniforms.uExposure.value = S.exposure ?? 1.18;
   comp.addPass(new RenderPass(scene, cam)); comp.addPass(bloom); comp.addPass(grade); grade.needsSwap = false; const bs = bloom.setSize.bind(bloom); bloom.setSize = (w, h) => bs(Math.ceil(w / 2), Math.ceil(h / 2));
+  /* One broken number (NaN, which some desktop graphics chips produce) would be smeared over the whole
+     screen by the glow and turn it black, so the glow leaves such pixels out. */
+  const glow = bloom.materialHighPassFilter, SAMPLE = 'vec4 texel = texture2D( tDiffuse, vUv );';
+  glow.fragmentShader = glow.fragmentShader.replace(SAMPLE, `${SAMPLE}\n\t\t\tif (isnan(texel.r + texel.g + texel.b)) texel = vec4(0.0);\n\t\t\ttexel.rgb = clamp(texel.rgb, vec3(0.0), vec3(64.0));`);
+  /* Safety net: if the full picture still comes out black on this machine, step down until it doesn't. */
+  const dot = new Uint8Array(4); let shown = 0, dark = 0, top = LEVELS.length - 1;
+  function black() {
+    const gl = renderer.getContext(), w = gl.drawingBufferWidth, h = gl.drawingBufferHeight;
+    for (const x of [0.2, 0.5, 0.8]) for (const y of [0.25, 0.55, 0.85]) { gl.readPixels((w * x) | 0, (h * y) | 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, dot); if (dot[0] + dot[1] + dot[2] > 6) return false; }
+    return true;
+  }
   let L = LEVELS[4], level = 4, tick = 0, cullAt = 0, size = [2, 2, 1]; const fr = new THREE.Frustum(), pv = new THREE.Matrix4(), ball = new THREE.Sphere(V(), 2.6); S.heavy.push(spray.mesh, sparks.mesh);
   const focus = V(), sf = V(), dir = V();
 
@@ -168,7 +209,7 @@ export async function createWorld(renderer, q = 'high', track, progress = () => 
     views: () => rigs.map((g) => ({ i: g.i, ...g.rect })),
     get level() { return level; },
     setLevel(n) {
-      level = clamp(n, 0, LEVELS.length - 1); L = LEVELS[level]; const t = comp.renderTarget2; if (t.samples !== L.msaa) { t.samples = L.msaa; t.dispose(); }
+      level = clamp(n, 0, top); L = LEVELS[level]; const t = comp.renderTarget2; if (t.samples !== L.msaa) { t.samples = L.msaa; t.dispose(); }
       S.setLevel(L); field.forEach((c) => lookRacer(c.r, !!L.lite));
       sun.castShadow = !L.lite; renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = true;
       beam.visible = !L.lite; fill.intensity = L.lite ? S.fill.lite : S.fill.full; cullAt = 0; this.resize(...size);
@@ -193,7 +234,18 @@ export async function createWorld(renderer, q = 'high', track, progress = () => 
     draw() {
       const split = rigs.length > 1;
       if (!split) { const due = tick >= cullAt; if (due) cullAt = tick + 6; frame(rigs[0], due); }
-      if (!L.lite) { grade.uniforms.uT.value = time % 7; grade.uniforms.uFade.value = rigs[0].fade; comp.render(); return; }
+      if (!L.lite) {
+        grade.uniforms.uT.value = time % 7; grade.uniforms.uFade.value = rigs[0].fade; comp.render();
+        // looking costs a little, so: often at first and while in doubt, then every few seconds
+        if (rigs[0].fade >= 1 && ++shown % (shown < 90 || dark ? 20 : 300) === 0) {
+          dark = black() ? dark + 1 : 0;
+          if (dark === 2) {
+            dark = 0; shown = 0; console.warn('Gambar penuh tampil hitam, ' + (bloom.enabled ? 'glow dimatikan' : 'pindah ke gambar ringan'));
+            if (bloom.enabled) bloom.enabled = false; else { top = 3; this.setLevel(top); }
+          }
+        }
+        return;
+      }
       renderer.setRenderTarget(null);
       if (!split) { renderer.render(scene, cam); return; }
       const h = size[1]; renderer.setScissorTest(true);

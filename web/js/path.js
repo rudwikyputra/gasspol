@@ -6,6 +6,20 @@ const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 const lerp = (a, b, t) => a + (b - a) * t;
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 
+/** Position and nearest spot on a finished road: F = its evenly spaced frames, LEN = its length. */
+export function roadOf(F, LEN) {
+  const N = F.length;
+  /* Position on the track: s in metres, x metres to the right, y above the surface. */
+  function onTrack(s, x = 0, y = 0, out = {}) {
+    let f = ((s / LEN) % 1 + 1) % 1 * N; const i = Math.floor(f) % N, a = F[i], b = F[(i + 1) % N]; f -= Math.floor(f);
+    out.t = (out.t || V()).lerpVectors(a.t, b.t, f).normalize(); out.r = (out.r || V()).lerpVectors(a.r, b.r, f).normalize(); out.u = (out.u || V()).lerpVectors(a.u, b.u, f).normalize();
+    out.p = (out.p || V()).lerpVectors(a.p, b.p, f).addScaledVector(out.r, x).addScaledVector(out.u, y);
+    out.k = lerp(a.k, b.k, f); out.line = lerp(a.line, b.line, f); return out;
+  }
+  const nearestS = (x, z) => { let m = 1e9, j = 0; F.forEach((f, i) => { const d = (f.p.x - x) ** 2 + (f.p.z - z) ** 2; if (d < m) { m = d; j = i; } }); return (j / N) * LEN; };
+  return { onTrack, nearestS, LEN };
+}
+
 export function makePath(points, N = 840) {
   const curve = new THREE.CatmullRomCurve3(points.map((p) => V(...p)), true, 'centripetal');
   curve.arcLengthDivisions = 1200;
@@ -24,14 +38,7 @@ export function makePath(points, N = 840) {
     F.push({ p: pos[i], t, r: right, u: up, k: k[i], line: clamp(-wide[i] * 95, -3.3, 3.3) });
   }
 
-  /* Position on the track: s in metres, x metres to the right, y above the surface. */
-  function onTrack(s, x = 0, y = 0, out = {}) {
-    let f = ((s / LEN) % 1 + 1) % 1 * N; const i = Math.floor(f) % N, a = F[i], b = F[(i + 1) % N]; f -= Math.floor(f);
-    out.t = (out.t || V()).lerpVectors(a.t, b.t, f).normalize(); out.r = (out.r || V()).lerpVectors(a.r, b.r, f).normalize(); out.u = (out.u || V()).lerpVectors(a.u, b.u, f).normalize();
-    out.p = (out.p || V()).lerpVectors(a.p, b.p, f).addScaledVector(out.r, x).addScaledVector(out.u, y);
-    out.k = lerp(a.k, b.k, f); out.line = lerp(a.line, b.line, f); return out;
-  }
-  const nearestS = (x, z) => { let m = 1e9, j = 0; F.forEach((f, i) => { const d = (f.p.x - x) ** 2 + (f.p.z - z) ** 2; if (d < m) { m = d; j = i; } }); return (j / N) * LEN; };
+  const { onTrack, nearestS } = roadOf(F, LEN);
 
   /* What sim.js needs: pads = [[s, x]], boxes = distances after the start, each a row of four. */
   function rules({ start, pads, boxes }) {
@@ -49,4 +56,78 @@ export function makePath(points, N = 840) {
   }
 
   return { curve, N, LEN, F, onTrack, nearestS, rules };
+}
+
+const angle = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+const heading = (t) => Math.atan2(t.x, t.z);
+
+/**
+ * A shortcut: an open lane from one spot on the road to a later one. points = [x, y, z], the first and
+ * last on the road. Karts on it are placed with (d metres along it, x right of its middle).
+ */
+export function makeCut(points, F_road, roadLen, flush = false) {
+  const road = roadOf(F_road, roadLen);
+  const curve = new THREE.CatmullRomCurve3(points.map((p) => V(...p)), false, 'centripetal');
+  curve.arcLengthDivisions = 400;
+  const len = curve.getLength(), n = Math.max(8, Math.round(len)), F = [];
+  for (let i = 0; i <= n; i++) {
+    const p = curve.getPointAt(i / n), t = curve.getTangentAt(i / n), r = V(-t.z, 0, t.x).normalize();
+    F.push({ p, t, r, u: V().crossVectors(r, t).normalize() });
+  }
+  // where the lane still runs beside the road it lies flush with it, so neither dips under the other
+  // (only for lanes the engine draws: a track that draws its own lane already set its height)
+  const ys = F.map((f) => {
+    if (!flush) return f.p.y;
+    let best = 1e9, near = null;
+    for (const g of F_road) { const d = (g.p.x - f.p.x) ** 2 + (g.p.z - f.p.z) ** 2; if (d < best && Math.abs(g.p.y - f.p.y) < 7) { best = d; near = g; } }
+    if (!near) return f.p.y;
+    const lat = clamp((f.p.x - near.p.x) * near.r.x + (f.p.z - near.p.z) * near.r.z, -6.5, 6.5), t = clamp((Math.sqrt(best) - 7) / 9, 0, 1);
+    return lerp(near.p.y + lat * near.r.y, f.p.y, t * t * (3 - 2 * t));
+  });
+  for (let pass = 0; flush && pass < 6; pass++) for (let i = 1; i < n; i++) ys[i] = (ys[i - 1] + 2 * ys[i] + ys[i + 1]) / 4;
+  F.forEach((f, i) => { f.p.y = ys[i]; });
+  F.forEach((f, i) => { f.t.subVectors(F[Math.min(n, i + 1)].p, F[Math.max(0, i - 1)].p).normalize(); f.u.crossVectors(f.r, f.t).normalize(); });
+  F.forEach((f, i) => { const a = F[Math.max(0, i - 3)], b = F[Math.min(n, i + 3)]; f.k = angle(heading(b.t) - heading(a.t)) / Math.max(1, ((Math.min(n, i + 3) - Math.max(0, i - 3)) * len) / n); });
+  const at = (d) => { const f = clamp(d / len, 0, 1) * n, i = Math.min(n - 1, Math.floor(f)); return [F[i], F[i + 1], f - i]; };
+  function onTrack(d, x = 0, y = 0, out = {}) {
+    const [a, b, f] = at(d);
+    out.t = (out.t || V()).lerpVectors(a.t, b.t, f).normalize(); out.r = (out.r || V()).lerpVectors(a.r, b.r, f).normalize(); out.u = (out.u || V()).lerpVectors(a.u, b.u, f).normalize();
+    out.p = (out.p || V()).lerpVectors(a.p, b.p, f).addScaledVector(out.r, x).addScaledVector(out.u, y);
+    out.k = lerp(a.k, b.k, f); out.line = 0; return out;
+  }
+  const LEN = road.LEN, wrap = (s) => ((s % LEN) + LEN) % LEN;
+  const from = road.nearestS(points[0][0], points[0][2]), last = points[points.length - 1], to = road.nearestS(last[0], last[2]);
+  // which half of the road you steer onto to get in
+  const probe = Math.min(len, 10), side = Math.sign(onTrack(probe).p.sub(road.onTrack(from + probe).p).dot(road.onTrack(from + probe).r)) || 1;
+  return {
+    from, to, span: wrap(to - from), len, side, F, onTrack,
+    sample: (d) => { const [a, b, f] = at(d); return { k: lerp(a.k, b.k, f), line: 0 }; },
+    /** from the road (s, x) onto the lane: where along it, how far off its middle, how the heading changes */
+    enter(s, x) {
+      const here = road.onTrack(s, x), flat = (p) => (p.x - here.p.x) ** 2 + (p.z - here.p.z) ** 2;
+      let d = 0; for (let q = 0; q <= Math.min(len, 16); q += 0.5) if (flat(onTrack(q).p) < flat(onTrack(d).p)) d = q;
+      const lane = onTrack(d);
+      return { d, x: here.p.sub(lane.p).dot(lane.r), turn: angle(heading(lane.t) - heading(here.t)) };
+    },
+    /** and back onto the road at the far end */
+    leave(x) {
+      const end = onTrack(len, x), there = road.onTrack(to);
+      return { x: end.p.sub(there.p).dot(there.r), turn: angle(heading(there.t) - heading(end.t)) };
+    },
+  };
+}
+
+/** Points for a lane that cuts from the road at s = from to the road at s = to, leaving and joining gently. */
+export function across(F, len, from, to) {
+  const road = roadOf(F, len), a = road.onTrack(from), b = road.onTrack(to), run = a.p.distanceTo(b.p), lead = Math.min(10, run * 0.25);
+  const along = (q) => a.p.clone().lerp(b.p, q), mix = (p, q) => p.lerp(q, 0.5);
+  const pts = [a.p, mix(a.p.clone().addScaledVector(a.t, lead), along(lead / run)), mix(b.p.clone().addScaledVector(b.t, -lead), along(1 - lead / run)), b.p];
+  return pts.map((p) => [+p.x.toFixed(1), +p.y.toFixed(2), +p.z.toFixed(1)]);
+}
+
+/** Distance from a spot on the ground to the nearest shortcut, and how high the lane is there. */
+export function nearCuts(cuts, x, z, out = [1e9, 0]) {
+  let m = 1e18, y = 0;
+  for (const c of cuts || []) for (const f of c.F) { const d = (f.p.x - x) ** 2 + (f.p.z - z) ** 2; if (d < m) { m = d; y = f.p.y; } }
+  out[0] = Math.sqrt(m); out[1] = y; return out;
 }

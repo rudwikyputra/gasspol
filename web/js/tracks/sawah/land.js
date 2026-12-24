@@ -20,9 +20,9 @@ export function riverDist(x, z) {
 /* Distance to the nearest shortcut and its height there. */
 export function cutDist(x, z) {
   let d = 1e9, y = 0;
-  for (const c of SHORTCUTS) for (let i = 0; i < c.points.length - 1; i++) {
-    const a = c.points[i], b = c.points[i + 1], [q, t] = toLine(x, z, a[0], a[2], b[0], b[2]);
-    if (q < d) { d = q; y = lerp(a[1], b[1], t); }
+  for (const c of SHORTCUTS) for (let i = 0; i < c.line.length - 1; i++) {
+    const a = c.line[i], b = c.line[i + 1], [q, t] = toLine(x, z, a.x, a.z, b.x, b.z);
+    if (q < d) { d = q; y = lerp(a.y, b.y, t); }
   }
   return [d, y];
 }
@@ -45,6 +45,17 @@ export function field(x, z) {
   }
   const r = riverDist(x, z); if (r < 11) h = lerp(Math.min(h, WATER - 0.8), h, smooth(4, 11, r));
   return h;
+}
+
+/* The top of whatever a kart finds under it off the road: the grass shoulder, the bank below it, then the
+   terraces (their walls softened into short ramps, so a kart climbs them instead of jumping). */
+export function ground(x, z) {
+  const t = field(x, z) / STEP_H, k = Math.floor(t);
+  let h = (k + smooth(0.7, 1, t - k)) * STEP_H;
+  if (riverDist(x, z) < 6) h = Math.max(h, WATER);
+  if (Math.hypot(x, z + 8) > 210) return h;
+  const [d, near] = trackInfo(x, z); if (riverDist(x, z) < 7) return d < 7 ? near : h;
+  return lerp(near, h, smooth(9.4, 12, d));
 }
 
 /* What grows on each terrace, by height: 0 flooded paddy, 1 young rice, 2 ripe rice, 3 grass and vegetables. */
@@ -167,6 +178,8 @@ function verge(side) {
     if (a < 10) return mix(SHOULDER, SHOULDER2, clamp(noise(p.x * 0.12, p.z * 0.12) * 1.2 + 0.3));
     return SOIL;
   });
+  const P = g.attributes.position;
+  for (let i = 0; i < P.count; i++) { const [c, cy] = cutDist(P.getX(i), P.getZ(i)); if (c < 4.6) P.setY(i, Math.min(P.getY(i), cy - 0.04)); }
   return bake(g);
 }
 function startLine() {
@@ -181,14 +194,12 @@ function startLine() {
 
 /* The points of a shortcut, every metre or so, outside the road. */
 export function cutLine(c) {
-  const curve = new THREE.CatmullRomCurve3(c.points.map((p) => V(...p)), false, 'centripetal'), n = Math.ceil(c.length / 1.2), out = [];
-  for (let i = 0; i <= n; i++) { const p = curve.getPointAt(i / n), t = curve.getTangentAt(i / n); if (trackInfo(p.x, p.z)[0] > 6.4) out.push({ p, t }); }
-  return out;
+  return c.line.map((p, i) => ({ p, t: c.line[Math.min(c.line.length - 1, i + 1)].clone().sub(c.line[Math.max(0, i - 1)]).normalize() })).filter(({ p }) => trackInfo(p.x, p.z)[0] > 6.4);
 }
 /* An embankment across the paddies: earth for the dike, wet stone and shallow water for the chute. */
 function shortcutMesh(c) {
   const stone = c.id === 'saluran', line = cutLine(c), v = [], col = [], ix = [];
-  const sec = [[-2.9, -3.6], [-2.1, stone ? 0.35 : 0.0], [-1.7, stone ? 0.3 : 0.07], [-0.9, 0.07], [0, 0.06], [0.9, 0.07], [1.7, stone ? 0.3 : 0.07], [2.1, stone ? 0.35 : 0.0], [2.9, -3.6]];
+  const sec = [[-4.3, -3.6], [-3.5, stone ? 0.35 : 0.0], [-3.1, stone ? 0.3 : 0.07], [-1.6, 0.07], [0, 0.06], [1.6, 0.07], [3.1, stone ? 0.3 : 0.07], [3.5, stone ? 0.35 : 0.0], [4.3, -3.6]];
   const colours = stone ? [0x5d6b4a, 0x9a958a, 0xb8b2a4, 0x3f8f9a, 0x58adb4, 0x3f8f9a, 0xb8b2a4, 0x9a958a, 0x5d6b4a] : [0x6b4a30, 0x6f9c3a, 0xa9764a, 0x8a5c38, 0xb98a58, 0x8a5c38, 0xa9764a, 0x6f9c3a, 0x6b4a30];
   line.forEach(({ p, t }, i) => {
     const rx = -t.z, rz = t.x, l = Math.hypot(rx, rz) || 1;

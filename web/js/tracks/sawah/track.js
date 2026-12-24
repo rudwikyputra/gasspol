@@ -5,7 +5,7 @@ export default {
   name: 'Sawah Terasering',
   rules,
   F: path.F,
-  shortcuts: SHORTCUTS,
+  shortcuts: SHORTCUTS, // the scenery draws these two itself
   items: { bola: ['Bola lumpur', '●'], ranjau: ['Duri salak', '✱'] },
   scenery: () => import('./scenery.js'),
 };

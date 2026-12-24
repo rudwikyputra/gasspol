@@ -3,6 +3,8 @@ import * as THREE from 'three';
 import { U, rng, noise, fbm } from '../../common.js';
 import { path, VOLCANO, START, ARCH, BRIDGE } from './path.js';
 import { height, riverInfo, trackInfo } from './land.js';
+import { rules } from './path.js';
+import { nearCuts } from '../../path.js';
 import { tint, bake, merge, solidMat } from './paint.js';
 
 const { F, N, LEN, onTrack } = path;
@@ -91,7 +93,7 @@ export function buildProps(scene, Q) {
   const R = rng(19), parts = [], lit = [], fire = [], groups = [];
   const facing = (d) => Math.atan2(d.x, d.z);
   const ground = (x, z) => V(x, height(x, z), z);
-  const free = (x, z, d) => trackInfo(x, z)[0] > d && riverInfo(x, z) > 9 && Math.hypot(x - VOLCANO.x, z - VOLCANO.z) > 112;
+  const free = (x, z, d) => trackInfo(x, z)[0] > d && nearCuts(rules.cuts, x, z)[0] > 6 && riverInfo(x, z) > 9 && Math.hypot(x - VOLCANO.x, z - VOLCANO.z) > 112;
 
   /* Start gate with the banner. */
   {
@@ -190,7 +192,7 @@ export function buildProps(scene, Q) {
     const rocks = [[], []];
     for (let i = 0; i < 420; i++) {
       const f = F[(R() * N) | 0], sd = R() > 0.5 ? 1 : -1, p = f.p.clone().addScaledVector(f.r, sd * (10.5 + R() ** 2 * 26));
-      const [d] = trackInfo(p.x, p.z); if (d < 10 || riverInfo(p.x, p.z) < 4 || (p.z > 56 && p.x > -70 && p.x < 58)) continue;
+      const [d] = trackInfo(p.x, p.z); if (d < 10 || nearCuts(rules.cuts, p.x, p.z)[0] < 6 || riverInfo(p.x, p.z) < 4 || (p.z > 56 && p.x > -70 && p.x < 58)) continue;
       p.y = height(p.x, p.z); const s = 0.35 + R() ** 3 * (p.z < 0 ? 2.6 : 1.3); rocks[i % 2].push({ p, ry: R() * 6, s, sy: 0.7 + R() * 0.6 });
     }
     rocks.forEach((l, i) => groups.push(scatter(scene, stone(i * 9 + 2), l, 150)));

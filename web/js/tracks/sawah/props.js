@@ -29,7 +29,7 @@ const facing = (d) => Math.atan2(d.x, d.z);
 /* The flat terrace under a spot. */
 export const terraceY = (x, z) => Math.floor(field(x, z) / STEP_H) * STEP_H;
 const ground = (x, z) => V(x, terraceY(x, z), z);
-const free = (x, z, road = 13, cut = 5, river = 8) => trackInfo(x, z)[0] > road && cutDist(x, z)[0] > cut && riverDist(x, z) > river;
+const free = (x, z, road = 14.5, cut = 6, river = 8) => trackInfo(x, z)[0] > road && cutDist(x, z)[0] > cut && riverDist(x, z) > river;
 
 /* Many copies of one shape; only the ones in front of the camera are drawn. */
 function scatter(scene, geo, list, far, mat = solidMat) {
@@ -168,24 +168,24 @@ export function buildProps(scene, Q) {
   {
     const walls = [0xf2e4c6, 0xe7c59a, 0xdbe6d4], roofs = [0xb4532f, 0x9a402c, 0xc8663a];
     let n = 0;
-    for (const [x, z, ry] of [[-38, 92, Math.PI], [-22, 95, Math.PI], [-4, 93, Math.PI], [14, 96, Math.PI], [31, 92, Math.PI], [47, 89, 2.8], [-30, 56, 0], [-8, 57, 0.1], [14, 56, -0.1], [34, 55, -0.3], [-54, 89, 2.7]]) {
-      if (!free(x, z, 12.5)) continue; parts.push(house(ground(x, z), ry, walls[n % 3], roofs[(n * 2) % 3])); n++;
+    for (const [x, z, ry] of [[-38, 99, Math.PI], [-22, 101, Math.PI], [-4, 100, Math.PI], [14, 102, Math.PI], [31, 98, Math.PI], [49, 95, 2.8], [-30, 50, 0], [-8, 51, 0.1], [14, 50, -0.1], [34, 49, -0.3], [-57, 94, 2.7]]) {
+      if (!free(x, z, 20)) continue; parts.push(house(ground(x, z), ry, walls[n % 3], roofs[(n * 2) % 3])); n++;
     }
     let huts = 0;
     for (let i = 0; i < 300 && huts < 8; i++) {
-      const s = (huts + 0.2 + R() * 0.6) * (LEN / 8), sd = R() > 0.5 ? 1 : -1, o = onTrack(s, sd * (15 + R() * 6));
-      if (!free(o.p.x, o.p.z, 13.5)) continue; parts.push(saung(ground(o.p.x, o.p.z), Math.atan2(-o.r.x * sd, -o.r.z * sd) + (R() - 0.5))); huts++;
+      const s = (huts + 0.2 + R() * 0.6) * (LEN / 8), sd = R() > 0.5 ? 1 : -1, o = onTrack(s, sd * (20.5 + R() * 6));
+      if (!free(o.p.x, o.p.z, 20)) continue; parts.push(saung(ground(o.p.x, o.p.z), Math.atan2(-o.r.x * sd, -o.r.z * sd) + (R() - 0.5))); huts++;
     }
-    { const o = onTrack(path.nearestS(31, -89), 17); if (free(o.p.x, o.p.z, 13)) parts.push(lumbung(ground(o.p.x, o.p.z), facing(o.t) + 1.2)); }
-    { const o = onTrack(path.nearestS(1, -82), 16); if (free(o.p.x, o.p.z, 13)) parts.push(lumbung(ground(o.p.x, o.p.z), facing(o.t) - 1.3)); }
+    { const o = onTrack(path.nearestS(31, -89), 21); if (free(o.p.x, o.p.z, 20)) parts.push(lumbung(ground(o.p.x, o.p.z), facing(o.t) + 1.2)); }
+    { const o = onTrack(path.nearestS(1, -82), 21); if (free(o.p.x, o.p.z, 20)) parts.push(lumbung(ground(o.p.x, o.p.z), facing(o.t) - 1.3)); }
   }
 
   /* Buffalo and farmers out in the paddies. */
   {
     const spots = [];
     for (let i = 0; i < 2000 && spots.length < 15; i++) {
-      const o = onTrack(R() * LEN, (R() > 0.5 ? 1 : -1) * (13 + R() * 11)), x = o.p.x, z = o.p.z, level = Math.floor(field(x, z) / STEP_H);
-      if (!free(x, z, 12.5) || kindAt(level) > 1 || Math.abs(field(x, z) / STEP_H - level - 0.5) > 0.3 || spots.some((q) => Math.hypot(q.x - x, q.z - z) < 14)) continue;
+      const o = onTrack(R() * LEN, (R() > 0.5 ? 1 : -1) * (17 + R() * 9)), x = o.p.x, z = o.p.z, level = Math.floor(field(x, z) / STEP_H);
+      if (!free(x, z, 16.5) || kindAt(level) > 1 || Math.abs(field(x, z) / STEP_H - level - 0.5) > 0.3 || spots.some((q) => Math.hypot(q.x - x, q.z - z) < 14)) continue;
       spots.push(ground(x, z));
     }
     spots.forEach((p, i) => parts.push(i % 5 === 0 ? buffalo(p, R() * 6) : farmer(p, R() * 6, [0xd4502f, 0x2f8f8a, 0xe8a52a, 0x7a3f8a, 0x3d6fb8][i % 5])));
@@ -244,8 +244,8 @@ export function buildProps(scene, Q) {
   {
     const lists = [[], [], []], want = Math.round(Q.trees * 0.85);
     for (let i = 0, n = 0; i < want * 20 && n < want; i++) {
-      const near = R() < 0.62, o = onTrack(R() * LEN, (R() > 0.5 ? 1 : -1) * (12.5 + R() ** 1.4 * (near ? 26 : 130))), x = o.p.x, z = o.p.z;
-      if (!free(x, z, 11.8, 6, 7)) continue;
+      const near = R() < 0.62, o = onTrack(R() * LEN, (R() > 0.5 ? 1 : -1) * (15 + R() ** 1.4 * (near ? 26 : 130))), x = o.p.x, z = o.p.z;
+      if (!free(x, z, 14.5, 7, 7)) continue;
       const clump = noise(x * 0.055, z * 0.055); if (clump < 0.02 && R() < 0.85) continue; // groves, so the paddies stay open
       const kind = R() < 0.42 ? 0 : R() < 0.6 ? 1 : 2, p = ground(x, z); p.y -= 0.15;
       lists[kind].push({ p, ry: R() * 6.28, s: 0.8 + R() * 0.55 }); n++;

@@ -4,20 +4,10 @@ import * as THREE from 'three';
 import { U } from '../../common.js';
 import { skyPicture } from '../../lite.js';
 import { path, rules } from './path.js';
-import { buildLand, field } from './land.js';
+import { buildLand, ground } from './land.js';
 import { buildSky, mist } from './sky.js';
 import { buildProps, terraceY } from './props.js';
 import { SUN } from './paint.js';
-
-const SHOULDER = 9.4; // out to here the ground is level with the road
-
-/* On the road and its shoulder a kart follows the road; further out it sinks to the ground of the terraces. */
-function onTrack(s, x = 0, y = 0, out = {}) {
-  path.onTrack(s, x, y, out);
-  const off = Math.abs(x) - SHOULDER;
-  if (off > 0) out.p.y += Math.min(1, off / 2.5) * (field(out.p.x, out.p.z) + y - out.p.y);
-  return out;
-}
 
 export async function createScenery({ scene, renderer, Q, progress, wait }) {
   progress(0.06, 'Menunggu matahari terbit'); await wait(); const { sky, sun, env } = buildSky(scene, renderer);
@@ -30,7 +20,7 @@ export async function createScenery({ scene, renderer, Q, progress, wait }) {
   let picture = null; // the light look takes one photo of the sky instead of working it out every frame
 
   return {
-    onTrack, height: field, sky, sun, sunDir: SUN, heavy: [],
+    onTrack: path.onTrack, height: ground, sky, sun, sunDir: SUN, heavy: [],
     spray: [0.40, 0.29, 0.15],
     beam: { color: [1, 0.86, 0.60], power: 3 },
     fill: { color: [0.82, 0.86, 1], lite: 0.5, full: 0.28 },

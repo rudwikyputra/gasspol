@@ -25,5 +25,12 @@
 | `update(time, dt, kamera)`, `focus(titik, tick, L)`, `cull(pos, dir, cos, keep, reach)` | animasi, lampu dekat, buang yang tidak kelihatan |
 | `dispose()` | lepas yang tidak ada di `scene` (misalnya environment map) |
 
+## Pinggir jalan dan jalan pintas
+
+- Keluar jalan bikin kart makin pelan, sampai batas `LIMIT` (18 m dari tengah). Tidak ada tembok, kecuali di rentang yang disebut `rules.walls = [[s0, s1], ...]` (jembatan, terowongan, gang sempit): di situ batasnya `WALL` (5,8 m). `scenery` jangan menaruh benda padat di pinggir jalan di luar rentang itu, karena kart menembusnya.
+- Jalan pintas: `shortcuts: [{ points, ground, color, trim }]` di `track.js`. `points` = titik `[x, y, z]` dari jalan ke jalan; `across(F, LEN, dariS, keS)` di `path.js` membuatkannya. Masuknya lewat sisi luar jalan di titik awal (ada panah), lebarnya `2 × LANE` dan bertembok.
+- `ground: true`: mesin yang menggambar lajurnya (`web/js/cuts.js`); tanah dan pohon harus minggir pakai `nearCuts(rules.cuts, x, z)`. Tanpa `ground`, `scenery` menggambar lajurnya sendiri (mesin tetap menaruh panah di jalan utama).
+
 Contoh: `tracks/beku/` (Puncak Beku, memakai berkas lama). Lintasan harus orisinal dan benar di dua tampilan.
-`npm test` mengecek tiap lintasan bisa diselesaikan bot dan jalannya tidak menabrak diri sendiri.
+`npm test` mengecek tiap lintasan bisa diselesaikan bot, jalannya tidak menabrak diri sendiri, dan tiap jalan pintas bisa dimasuki, lebih pendek, dan keluar lagi.
+Gambar teaser di menu dibuat dengan `node tools/teasers.mjs <id>`.

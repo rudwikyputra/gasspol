@@ -1,4 +1,5 @@
 // Sawah Terasering: a morning lap over the rice terraces. No DOM and no drawing: the race rules use this too.
+import * as THREE from 'three';
 import { makePath } from '../../path.js';
 
 const P = [
@@ -18,19 +19,35 @@ export const START = nearestS(-19, 76);
 export const RIVER = [[-14, 27], [-36, 38], [-58, 45], [-77, 45], [-98, 50], [-135, 52], [-190, 44], [-270, 60]];
 export const WATER = onTrack(BRIDGE).p.y - 3.4;
 
-/* The two ways across. Ends are on the road; in between they drop or climb evenly. points = [x, y, z] */
-function shortcut(id, name, from, via, to) {
-  const a = onTrack(from).p.clone(), b = onTrack(to).p.clone();
-  const flat = [[a.x, a.z], ...via, [b.x, b.z]], run = [0];
-  for (let i = 1; i < flat.length; i++) run.push(run[i - 1] + Math.hypot(flat[i][0] - flat[i - 1][0], flat[i][1] - flat[i - 1][1]));
-  const all = run[run.length - 1];
-  return { id, name, from, to, length: all, saves: ((to - from + LEN) % LEN) - all, points: flat.map(([x, z], i) => [x, a.y + (b.y - a.y) * (run[i] / all), z]) };
+/* The two ways across. Each leaves the road at a gentle angle, crosses the paddies and joins it again.
+   points = [x, y, z] for the race, line = the same spots as vectors for the ground around it. */
+function shortcut(id, name, fromAt, via, toAt, lead = 8) {
+  const from = nearestS(...fromAt), to = nearestS(...toAt), a = onTrack(from), b = onTrack(to);
+  const ease = (p, t, k, next) => { const q = p.clone().addScaledVector(t, k * lead); return [(q.x + next[0]) / 2, (q.z + next[1]) / 2]; };
+  const mid = lead ? [ease(a.p, a.t, 1, via[0]), ...via, ease(b.p, b.t, -1, via[via.length - 1])] : via;
+  const flat = [[a.p.x, a.p.z], ...mid, [b.p.x, b.p.z]];
+  const curve = new THREE.CatmullRomCurve3(flat.map(([x, z]) => new THREE.Vector3(x, 0, z)), false, 'centripetal'), line = curve.getSpacedPoints(Math.ceil(curve.getLength() / 2));
+  /* While the lane still runs beside the road it lies flush with it; only out in the paddies does it climb or drop. */
+  const ys = line.map((p, i) => {
+    let best = 1e9, road = null;
+    for (const f of path.F) { const d = (f.p.x - p.x) ** 2 + (f.p.z - p.z) ** 2; if (d < best) { best = d; road = f; } }
+    const own = a.p.y + (b.p.y - a.p.y) * (i / (line.length - 1)), t = Math.min(1, Math.max(0, (Math.sqrt(best) - 6.5) / 6.5));
+    const lat = Math.min(6.5, Math.max(-6.5, (p.x - road.p.x) * road.r.x + (p.z - road.p.z) * road.r.z)), level = road.p.y + lat * road.r.y; // the road is banked
+    return level + (own - level) * t * t * (3 - 2 * t);
+  });
+  for (let pass = 0; pass < 4; pass++) for (let i = 1; i < ys.length - 1; i++) ys[i] = (ys[i - 1] + 2 * ys[i] + ys[i + 1]) / 4;
+  line.forEach((p, i) => { p.y = ys[i]; });
+  return { id, name, from, to, points: line.map((p) => [p.x, p.y, p.z]), line };
 }
 export const SHORTCUTS = [
   // a dike straight through the finger
-  shortcut('pematang', 'Pematang', nearestS(36, 7), [[31, -5], [28, -19]], nearestS(31, -31)),
+  shortcut('pematang', 'Pematang', [41, 7], [[32.5, 3.5], [27.5, -5], [27, -16], [31, -26]], [40, -31], 0),
   // the irrigation chute on the way down
-  shortcut('saluran', 'Saluran air', nearestS(-76, -34), [[-74, -10], [-72, 12]], nearestS(-71, 32)),
+  shortcut('saluran', 'Saluran air', [-76, -36], [[-74, -12], [-72, 10]], [-71, 32]),
 ];
 
-export const rules = path.rules({ start: START, pads: [[START + 46, 1.8], [nearestS(31, -89) + 6, -1.6], [nearestS(-36, -2) + 8, 1.2]], boxes: [95, 320, 447] });
+export const rules = {
+  ...path.rules({ start: START, pads: [[START + 46, 1.8], [nearestS(31, -89) + 6, -1.6], [nearestS(-36, -2) + 8, 1.2]], boxes: [95, 320, 447] }),
+  // no leaving the road here: the bamboo bridge, and between the posts of the start gate
+  walls: [[BRIDGE - 16, BRIDGE + 16], [START + 1, START + 7]],
+};
