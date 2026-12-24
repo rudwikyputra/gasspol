@@ -5,9 +5,10 @@ import { makeCut } from '../path.js';
 import beku from './beku/track.js';
 import teluk from './teluk/track.js';
 import merapi from './merapi/track.js';
+import sawah from './sawah/track.js';
 import jakarta from './jakarta/track.js';
 
-export const TRACKS = [beku, teluk, merapi, jakarta];
+export const TRACKS = [beku, teluk, merapi, sawah, jakarta];
 // shortcuts are written as points; the race needs them measured against their road
 for (const t of TRACKS) t.rules.cuts = (t.shortcuts || []).map((c) => makeCut(c.points, t.F, t.rules.len, c.ground));
 export const trackById = (id) => TRACKS.find((t) => t.id === id) || TRACKS[0];

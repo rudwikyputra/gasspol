@@ -3,7 +3,7 @@
 // Bass: r = the bar's chord note, f = its fifth, o = an octave up. Drums: x (kendang also k = slap).
 // A new track gets its own tune by adding an entry under its id.
 
-const MAJOR = [0, 2, 4, 5, 7, 9, 11], MINOR = [0, 2, 3, 5, 7, 8, 10], PELOG = [0, 1, 3, 7, 8];
+const MAJOR = [0, 2, 4, 5, 7, 9, 11], MINOR = [0, 2, 3, 5, 7, 8, 10], PELOG = [0, 1, 3, 7, 8], SLENDRO = [0, 2, 5, 7, 9];
 
 export const SONGS = {
   // the garage: unhurried
@@ -45,6 +45,16 @@ export const SONGS = {
       '9 . 7 . . 9 . . 7 . 5 . . . . .', '10 . 8 . . 10 . . 8 . 5 . . . . .', '11 . . 8 . . 11 . . 13 . . 11 . . .', '9 . . . 7 . . . 4 . 2 . 0 . . .'] },
     bass: 'r . . f . . o . r . . f . . o .',
     drums: { kick: 'x.....x...x.....', snare: '....x.......x...', shaker: 'xxxxxxxxxxxxxxxx' },
+  },
+  // Sawah Terasering: a bright morning, notes shaken twice like an angklung, a five-note scale
+  sawah: {
+    bpm: 126, root: 57, scale: SLENDRO, lead: 'marimba', pad: true, answer: '. . . . . . . x . . . . . . . x',
+    A: { chords: [0, 3, 4, 0], melody: [
+      '5 5 . 7 . . 8 . 7 7 . 5 . . . .', '8 8 . 9 . . 10 . 9 9 . 8 . . . .', '10 10 . 9 . . 8 . 9 9 . 7 . . . .', '8 . 7 . 5 . 4 . 5 5 5 5 . . . .'] },
+    B: { chords: [2, 3, 1, 4], melody: [
+      '7 . . 9 . . 10 . . . 12 12 10 . . .', '8 8 . . 10 . 9 . 8 . . . . . . .', '6 . . 8 . . 9 . . . 11 11 9 . . .', '9 9 . 8 . . 7 . 5 . 4 . 5 . . .'] },
+    bass: 'r . . . f . . . r . . o . . f .',
+    drums: { kick: 'x.......x.x.....', snare: '....x.......x...', kendang: '..x..k....x.k.x.', hat: 'x.x.x.x.x.x.x.x.' },
   },
   // Jakarta Malam: city pop over a dangdut kendang
   jakarta: {
