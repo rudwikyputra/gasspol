@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { Stage, DRIVERS, KARTS } from '../kart/stage.js';
 import { unpack, canUnpack } from '../kart/baked.js';
-import { createRace, stepRace, results, progress, STEP, DRIFT, KART_STATS } from './sim.js';
+import { createRace, stepRace, results, progress, STEP, LAPS, DRIFT, KART_STATS } from './sim.js';
 import { TRACKS, trackById } from './tracks/index.js';
 import * as audio from './audio.js';
 import { songFor } from './songs.js';
@@ -94,6 +94,7 @@ function showPick() {
   for (const b of document.querySelectorAll('[data-diff]')) b.setAttribute('aria-pressed', b.dataset.diff === state.diff);
   for (const b of document.querySelectorAll('[data-gfx]')) b.setAttribute('aria-pressed', b.dataset.gfx === state.gfx);
   for (const b of document.querySelectorAll('[data-track]')) b.setAttribute('aria-pressed', b.dataset.track === state.track);
+  $('trackpic').src = `img/track/${state.track}.webp`; $('trackname').textContent = trackById(state.track).name;
 }
 function choose(key, v) {
   if (guest()) return;
@@ -419,8 +420,7 @@ function wake() {
 }
 for (const type of ['pointerdown', 'keydown']) addEventListener(type, wake, { capture: true });
 function showSound() {
-  for (const b of document.querySelectorAll('[data-mute]')) b.setAttribute('aria-pressed', state.sound);
-  $('o-sound').setAttribute('aria-pressed', state.sound); $('o-music').setAttribute('aria-pressed', state.music);
+  for (const b of document.querySelectorAll('[data-set]')) b.setAttribute('aria-pressed', state[b.dataset.set]);
 }
 
 /* ---------- playing together ---------- */
@@ -442,7 +442,7 @@ function showLobby() {
   if (!party || party.role !== 'host') return;
   for (const b of document.querySelectorAll('[data-mode]')) b.setAttribute('aria-pressed', b.dataset.mode === party.mode);
   const link = inviteLink(); $('code').textContent = party.code; $('link').textContent = link;
-  $('where').textContent = trackById(state.track).name;
+  $('where').textContent = trackById(state.track).name; $('wherepic').src = `img/track/${state.track}.webp`;
   $('route').textContent = 'Jalur: ' + { server: 'server di laptop ini', relay: 'Cloudflare', p2p: 'langsung antar perangkat' }[party.route];
   if (link !== drawn) { drawn = link; const q = qrcode(0, 'M'); q.addData(link); q.make(); const n = q.getModuleCount(), k = 6, c = $('qr'), g = c.getContext('2d'); c.width = c.height = (n + 4) * k; g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.fillStyle = '#000'; for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (q.isDark(y, x)) g.fillRect((x + 2) * k, (y + 2) * k, k, k); }
   $('how').textContent = party.mode === 'stik' ? 'Scan pakai HP, HP-nya jadi stik. Balapannya tampil di layar ini (sampai 4 orang).' : 'Scan pakai HP atau buka link-nya, tiap orang main di perangkatnya sendiri. Layar ini ikut balapan.';
@@ -474,7 +474,7 @@ async function joinRoom() {
 
 /* ---------- menus ---------- */
 function showSettings() {
-  showSound(); $('o-fps').setAttribute('aria-pressed', state.fps);
+  showSound();
   for (const b of document.querySelectorAll('[data-gfx]')) b.setAttribute('aria-pressed', b.dataset.gfx === state.gfx);
 }
 function setGfx(v) {
@@ -488,12 +488,21 @@ function toGarage() {
   sizeGarage(); showPick(); last = performance.now(); run(garageLoop);
 }
 const tile = (k, x) => `<button type="button" data-${k}="${x.id}" aria-pressed="false"><img id="pic-${x.id}" src="img/pick/${x.id}.webp" alt="" width="320" height="320"><span>${x.name}</span></button>`;
-$('tracks').innerHTML = TRACKS.map((t) => `<button type="button" data-track="${t.id}" aria-pressed="false">${t.name}</button>`).join('');
+$('tracks').innerHTML = TRACKS.map((t) => `<button type="button" data-track="${t.id}" aria-pressed="false"><img src="img/track/${t.id}.webp" alt="" width="640" height="360"><b>${t.name}</b><small>${t.rules.laps || LAPS} lap</small></button>`).join('');
+/* the two sheets over the garage */
+const closeSheets = () => { $('menu').hidden = $('tracksheet').hidden = true; };
+function openSheet(id) { closeSheets(); showSound(); $(id).hidden = false; $(id).querySelector('[aria-pressed=true]')?.focus(); }
+for (const id of ['menu', 'tracksheet']) $(id).addEventListener('click', (e) => { if (e.target === $(id)) closeSheets(); });
+addEventListener('keydown', (e) => { if (e.code === 'Escape' && screen === 'garage') closeSheets(); });
 $('drivers').innerHTML = DRIVERS.map((d) => tile('driver', d)).join(''); $('karts').innerHTML = KARTS.map((k) => tile('kart', k)).join('');
 document.addEventListener('click', (e) => {
   const b = e.target.closest('button'); if (!b) return;
   if (!b.classList.contains('pad') && b.id !== 'item') audio.sfx.click();
   for (const k of ['driver', 'kart', 'diff', 'track']) if (b.dataset[k]) choose(k, b.dataset[k]);
+  if (b.dataset.track) closeSheets();
+  if (b.id === 'menubtn') openSheet('menu');
+  if (b.id === 'trackbtn') openSheet('tracksheet');
+  if ('close' in b.dataset) closeSheets();
   if (b.dataset.gfx) setGfx(b.dataset.gfx);
   if (b.id === 'go') { if (joining) joinRoom(); else if (hosting()) openLobby(); else startRace(); }
   if (b.id === 'again') startRace();
@@ -506,9 +515,10 @@ document.addEventListener('click', (e) => {
   if (b.id === 'resume') setPause(false);
   if (b.id === 'pausebtn') setPause(true);
   if (b.id === 'back' || b.id === 'back2') toGarage();
-  if (b.id === 'o-sound' || 'mute' in b.dataset) { state.sound = !state.sound; audio.setMuted(!state.sound); save(); showSound(); if ('mute' in b.dataset && screen === 'race') $('race').focus(); }
-  if (b.id === 'o-music') { state.music = !state.music; audio.setMusic(state.music); save(); showSound(); }
-  if (b.id === 'o-fps') { state.fps = !state.fps; save(); showSettings(); if (!state.fps) $('fps').textContent = ''; }
+  if (b.dataset.set) {
+    const key = b.dataset.set; state[key] = !state[key]; save(); showSound();
+    if (key === 'sound') audio.setMuted(!state.sound); else if (key === 'music') audio.setMusic(state.music); else if (!state.fps) $('fps').textContent = '';
+  }
 });
 // garage: drag to turn, wheel to move closer
 { let at = null; const c = $('garage');
@@ -525,7 +535,7 @@ addEventListener('touchstart', () => document.body.classList.add('touch'), { onc
 
 /* The preview page has no room server, so the button only shows when there is one. */
 async function offerParty() {
-  if (joining) { $('go').textContent = 'Gabung'; $('myname').hidden = false; $('myname').value = store.get('nama', ''); $('diffs').hidden = $('tracks').hidden = true; return; }
+  if (joining) { $('go').textContent = 'Gabung'; $('myname').hidden = false; $('myname').value = store.get('nama', ''); $('diffrow').hidden = $('trackbtn').hidden = true; return; }
   server = await available(); $('party').hidden = !server;
 }
 const hot = window.claude?.hot; hot?.snapshot?.(() => ({ ...state }));
