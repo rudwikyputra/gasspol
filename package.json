@@ -1,0 +1,12 @@
+{
+  "name": "gasspol",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "npx --yes http-server@14.1.1 web -p 8080 -c-1",
+    "test": "node --test test/*.test.js"
+  },
+  "devDependencies": {
+    "three": "0.185.1"
+  }
+}
