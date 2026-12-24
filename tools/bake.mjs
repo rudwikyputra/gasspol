@@ -1,4 +1,4 @@
-import fs from 'fs';import zlib from 'zlib';import {MeshoptSimplifier as S,MeshoptEncoder as E} from 'meshoptimizer';import {mesh} from '../web/kart/sculpt.js';import {DRIVERS} from '../web/kart/drivers.js';import {KARTS} from '../web/kart/karts.js';import {PROPS} from '../web/kart/garage-props.js';
+import fs from 'fs';import zlib from 'zlib';import {MeshoptSimplifier as S,MeshoptEncoder as E} from 'meshoptimizer';import {mesh} from '../web/kart/sculpt.js';import {DRIVERS} from '../web/kart/drivers.js';import {ALL_KARTS as KARTS} from '../web/kart/karts-special.js';import {PROPS} from '../web/kart/garage-props.js';
 await S.ready;await E.ready;fs.mkdirSync(new URL('../web/kart/baked',import.meta.url),{recursive:true});const ids=process.argv.slice(2);
 for(const id of ids){const G=id==='garasi',D=DRIVERS.find(d=>d.id===id),def=G?{layers:groupProps()}:(D||KARTS.find(k=>k.id===id)).make(),bn=D&&def.bones.map(b=>b[0]);const ix=n=>{const i=bn?bn.indexOf(n):0;if(i<0)throw Error(n);return i};if(D)ix.skin=true;
 const chunks=[],out=[];let V0=0,V1=0,T=0;const body=def.layers.filter(l=>!l.part);

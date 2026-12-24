@@ -10,6 +10,10 @@ npm test        # aturan balapan dan server
 
 Tidak ada build step. Isi folder `web/` adalah game-nya; main sendiri bisa dari hosting statis apa saja.
 
+## Petualangan "Busi Emas"
+
+Mode cerita main sendiri: 5 bab, 40 level (balapan, lawan waktu, kumpulin koin, duel, dan babak bonus). Tiap level dapat bintang (buka kunci) dan koin (belanja di Toko: mobil, modifikasi, cat, topi, baju, kacamata). Progres disimpan di browser itu. Spec: [docs/adventure.md](docs/adventure.md).
+
 ## Main bareng
 
 1. Laptop dan semua HP di Wi-Fi yang sama, lalu `npm start` di laptop.

@@ -4,5 +4,7 @@ export const DRIVER_LIST = [
   { id: 'rangga', name: 'Rangga', color: '#7d1730' }, { id: 'baut', name: 'Baut', color: '#5fb89a' }, { id: 'guri', name: 'Guri', color: '#ffc21c' },
 ];
 export const KART_LIST = [{ id: 'kancil', name: 'Kancil' }, { id: 'badai', name: 'Badai' }, { id: 'ombak', name: 'Ombak' }, { id: 'gerobak', name: 'Gerobak Turbo' }];
+// Only sold in the Adventure shop: not on the free pick screens or in the lobby.
+export const SPECIAL_KART_LIST = [{ id: 'bajaj', name: 'Bajaj Roket' }, { id: 'becak', name: 'Becak Turbo' }];
 // joss has no character for an icon: it is drawn from img/joss.svg
 export const ITEM_NAMES = { turbo: ['Turbo', '»'], bola: ['Bola salju', '●'], ranjau: ['Ranjau es', '▲'], joss: ['Extrajoss', ''] };

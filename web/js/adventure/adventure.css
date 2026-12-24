@@ -1,0 +1,159 @@
+/* Adventure screens. Colours, fonts and base buttons come from index.html; sizes follow #app (a size container). */
+.adv{position:absolute;inset:0;z-index:3;pointer-events:none}
+.adv svg{display:block;flex:none}
+.adv h2,.adv h3{font-family:"Lilita One","Arial Black",sans-serif;font-weight:400;letter-spacing:.01em;margin:0}
+.adv p{margin:0}
+.adv section{position:absolute;inset:0;pointer-events:auto;overflow:hidden}
+.adv button:focus-visible{outline:3px solid #fff;outline-offset:3px;box-shadow:0 0 0 3px #071634}
+.adv-face{aspect-ratio:1;overflow:hidden;border-radius:16px;border:3px solid var(--who,#ffb45e);background:#234a6e}
+.adv-face img,.adv-face svg{display:block;width:100%;height:100%;object-fit:cover}
+.adv-stars{display:inline-flex;gap:1px;color:#3b4d75}
+.adv-stars svg{width:15px;height:15px}
+.adv-stars .on{color:#ffd23f}
+
+/* ---------- map ---------- */
+.adv-map{display:flex;flex-direction:column;background:var(--night)}
+.adv-top{display:flex;align-items:center;gap:8px;padding:var(--st) var(--sr) 8px var(--sl);flex:none;background:#071634;z-index:1}
+.adv-top button svg{width:20px;height:20px}
+.adv-top .adv-back{padding:0 15px 0 9px}
+.adv-top h2{font-size:26px;line-height:1;margin-left:6px;white-space:nowrap}
+.adv-tabs{display:flex;gap:2px;margin:0 auto;border-radius:14px;background:#dff1ff14}
+.adv-tabs button{border:0;background:none;padding:0;width:44px;font:400 18px/1 "Lilita One","Arial Black",sans-serif}
+.adv-tabs button.shut{color:#93a8cf}
+.adv-tabs button[aria-pressed=true]{background:var(--ice);color:var(--night)}
+.adv-purse{display:flex;gap:12px;flex:none;margin-right:4px}
+.adv-pill{display:inline-flex;align-items:center;gap:5px}
+.adv-pill svg{width:22px;height:22px}.adv-total svg{color:#ffd23f}
+.adv-pill b{font:400 20px/1 "Lilita One","Arial Black",sans-serif;font-variant-numeric:tabular-nums}
+@container (max-width:899px){.adv-top h2{display:none}}
+@container (max-width:719px){.adv-top .adv-back,.adv-top .adv-shop{padding:0}.adv-top .adv-back span,.adv-top .adv-shop span{display:none}}
+
+.adv-scroll{flex:1;min-height:0;overflow-x:auto;overflow-y:hidden;overscroll-behavior:contain;scrollbar-width:none;-webkit-overflow-scrolling:touch;cursor:grab}
+.adv-scroll:active{cursor:grabbing}
+.adv-scroll::-webkit-scrollbar{display:none}
+.adv-world{position:relative;height:100%}
+.adv-zone{position:absolute;top:0;bottom:0;overflow:hidden}
+.adv-zone>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none;-webkit-mask-image:linear-gradient(90deg,#0000,#000 90px,#000 calc(100% - 90px),#0000);mask-image:linear-gradient(90deg,#0000,#000 90px,#000 calc(100% - 90px),#0000)}
+.adv-zone::after{content:"";position:absolute;inset:0;background:linear-gradient(#071634a6,#07163459 35%,#07163459 65%,#071634b3)}
+.adv-zone.shut>img{opacity:.35}
+.adv-sign{position:absolute;z-index:1;left:22px;top:8px;width:192px;padding:9px 13px 10px;display:grid;gap:3px;border-radius:14px;background:#071634e0}
+.adv-no{font-size:13px;font-weight:800;line-height:1.2;color:var(--lamp)}
+.adv-title{font:400 20px/1.08 "Lilita One","Arial Black",sans-serif;text-wrap:balance}
+.adv-sum{display:flex;align-items:center;gap:5px;font-size:13px;font-weight:800;line-height:1.2}
+.adv-sum svg{width:15px;height:15px;color:#ffd23f}
+.adv-zone.shut .adv-sum svg{color:inherit}
+.adv-road{position:absolute;left:0;top:0;height:100%;pointer-events:none}
+.adv-road path{fill:none;vector-effect:non-scaling-stroke;stroke-linecap:round;stroke-linejoin:round}
+.adv-road .edge{stroke:#dff1ff;stroke-width:26px;opacity:.75}
+.adv-road .tar{stroke:#2a3450;stroke-width:20px}
+.adv-road .gone{stroke:#c9762b;stroke-width:20px}
+.adv-road .dash{stroke:#fff;stroke-width:2px;stroke-dasharray:9 12;opacity:.7}
+.adv-levels{position:absolute;inset:0;pointer-events:none}
+.adv .adv-node{position:absolute;width:60px;height:60px;margin:-30px 0 0 -30px;padding:0;border:0;border-radius:50%;background:none;pointer-events:auto;color:#071634}
+.adv-disc{display:grid;place-items:center;width:50px;height:50px;border-radius:50%;background:var(--ice);border:3px solid #071634;box-shadow:0 4px 0 #071634;transition:scale .15s}
+.adv-disc>span{display:grid;place-items:center}
+.adv-disc b{font:400 23px/1 "Lilita One","Arial Black",sans-serif}
+.adv-disc svg{width:26px;height:26px}
+.adv-node:hover .adv-disc{scale:1.08}
+.adv-node[data-kind=duel] .adv-disc{width:58px;height:58px;border-radius:17px;background:#d8322f;color:#fff}
+.adv-node[data-bonus] .adv-disc{width:45px;height:45px;border-radius:11px;rotate:45deg;box-shadow:3px 3px 0 #071634;background:#ffd23f}
+.adv-node[data-bonus] .adv-disc>span{rotate:-45deg}
+.adv-node[data-kind=lava] .adv-disc{background:#ff7a3c}
+.adv-node[data-kind=chase] .adv-disc{background:#c3a2ff}
+.adv-node.shut .adv-disc{background:#26365e;color:#a9bbdf}
+.adv-node.shut svg{width:22px;height:22px}
+.adv-node.shut[data-kind=duel] .adv-disc{border-color:#d8322f}
+.adv-node.shut[data-kind=lava] .adv-disc{border-color:#ff7a3c}
+.adv-node.shut[data-kind=bakso] .adv-disc{border-color:#ffd23f}
+.adv-node.shut[data-kind=chase] .adv-disc{border-color:#c3a2ff}
+.adv-node.now:not([data-bonus]):not([data-kind=duel]) .adv-disc{background:var(--lamp)}
+.adv-node.now::before{content:"";position:absolute;inset:-3px;border-radius:50%;border:4px solid var(--lamp);animation:adv-ring 1.6s ease-out infinite;pointer-events:none}
+@keyframes adv-ring{from{scale:.85;opacity:1}to{scale:1.4;opacity:0}}
+.adv .adv-node[aria-pressed=true] .adv-disc{border-color:#fff;scale:1.1}
+.adv-node .adv-stars{position:absolute;left:50%;top:calc(100% - 1px);transform:translateX(-50%);padding:1px 5px;border-radius:9px;background:#071634e0}
+.adv-node[data-bonus] .adv-stars,.adv-node[data-kind=duel] .adv-stars{top:calc(100% + 4px)}
+.adv-pin{position:absolute;width:42px;translate:-50% calc(-100% - 23px);pointer-events:none;z-index:1;filter:drop-shadow(0 3px 4px #0008)}
+.adv-pin .adv-face{border-radius:50%;border-color:#fff}
+.adv-pin::after{content:"";position:absolute;left:50%;top:calc(100% - 2px);translate:-50% 0;border:7px solid #0000;border-top-color:#fff;border-bottom:0}
+
+.adv-info{display:flex;align-items:center;gap:14px;flex:none;padding:10px var(--sr) max(10px,env(safe-area-inset-bottom)) var(--sl);background:#0a1c40;z-index:1}
+.adv-who{width:64px;flex:none}
+.adv-about{flex:1;display:grid;gap:3px}
+.adv-meta{font-size:13px;line-height:1.25;color:#b9cdee;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.adv-about h3{font-size:24px;line-height:1.05;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.adv-goal{display:flex;align-items:center;gap:6px;font-weight:800;line-height:1.25;color:#ffc981}
+.adv-goal svg{width:17px;height:17px}
+.adv-goal.shut{color:#b9cdee}.adv-goal.shut svg{display:none}
+.adv .adv-play{flex:none;min-width:136px;padding:0 24px;min-height:56px}
+.adv .adv-play:disabled{background:#26365e;border-color:#26365e;color:#c3d1ee;opacity:1}
+@container (min-height:620px){
+  .adv-node{scale:1.25}
+  .adv-pin{width:58px;translate:-50% calc(-100% - 30px)}
+  .adv-sign{top:26px}.adv-title{font-size:24px}
+  .adv-info{padding-top:16px;padding-bottom:18px}
+  .adv-who{width:88px}.adv-about h3{font-size:34px}.adv-meta{font-size:15px}.adv-goal{font-size:18px}
+}
+
+/* ---------- story ---------- */
+.adv-story{display:flex;flex-direction:column;justify-content:flex-end;padding:var(--st) var(--sr) var(--sb) var(--sl);background:#050d25b3;cursor:pointer}
+.adv-back-pic{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:brightness(.5)}
+.adv .adv-skip{position:absolute;z-index:1;right:var(--sr);top:var(--st);background:#071634d9}
+.adv-talk{display:flex;align-items:flex-end;gap:16px;width:min(920px,100%);margin:0 auto;z-index:1;position:relative;max-height:100%}
+.adv-side{position:relative;width:clamp(104px,20cqw,230px);max-width:46cqh;flex:none}
+.adv-side .adv-face{border-width:4px;border-radius:22px}
+.adv-bubble{position:relative;flex:1;display:grid;gap:6px;padding:14px 16px 14px 20px;border-radius:20px;background:#0a1c40f2}
+.adv-name{font:400 22px/1.1 "Lilita One","Arial Black",sans-serif;color:var(--lamp)}
+.adv-bubble p{font-size:19px;line-height:1.4;min-height:2.8em;max-height:46cqh;overflow:auto;text-wrap:pretty}
+.adv-story.narator .adv-name{color:#b9cdee}
+.adv-foot{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.adv-count{font-size:14px;font-weight:800;color:#b9cdee;font-variant-numeric:tabular-nums}
+.adv .adv-next{min-height:46px;font-size:20px;padding:0 26px}
+.adv-talk.in .adv-side{animation:adv-in .22s ease-out}
+.adv-talk.in .adv-bubble p{animation:adv-in .22s ease-out}
+@keyframes adv-in{from{transform:translateY(10px);opacity:.2}}
+@container (min-height:620px){.adv-story{padding-bottom:6cqh}.adv-bubble{padding:20px 22px 20px 26px;gap:10px}.adv-bubble p{font-size:23px}.adv-name{font-size:28px}}
+
+/* ---------- result ---------- */
+.adv-result{display:grid;grid-template-rows:minmax(0,1fr);place-items:center;padding:var(--st) var(--sr) var(--sb) var(--sl);background:#050d25a6}
+.adv-card{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;gap:16px 22px;width:min(700px,100%);max-height:100%;padding:20px;border-radius:22px;background:var(--panel);border:1px solid var(--line);overflow:hidden}
+.adv-score{display:grid;gap:5px;justify-items:center;align-content:center;text-align:center}
+.adv-big .adv-stars{gap:4px;align-items:center}
+.adv-big svg{width:62px;height:62px}
+.adv-big svg:nth-child(2){width:76px;height:76px}
+.adv-big .on{animation:adv-star .4s cubic-bezier(.2,.8,.3,1) backwards}
+.adv-big .on:nth-child(2){animation-delay:.16s}.adv-big .on:nth-child(3){animation-delay:.32s}
+@keyframes adv-star{from{transform:scale(1.8);opacity:0}}
+.adv-score h2{font-size:36px;line-height:1}
+.adv-why{font-weight:800;line-height:1.3}
+.adv-facts{font-size:14px;color:#b9cdee;font-variant-numeric:tabular-nums}
+.adv-hint{font-size:14px;line-height:1.3;color:#ffd98a}.adv-hint:empty,.adv-facts:empty{display:none}
+.adv-gain{display:flex;flex-direction:column;justify-content:safe center;gap:7px;overflow-y:auto;min-height:0}
+.adv-line{display:flex;align-items:center;gap:8px;font-weight:800;flex:none}
+.adv-line svg{width:28px;height:28px}.adv-line.star svg{color:#ffd23f}
+.adv-plus{font:400 26px/1.1 "Lilita One","Arial Black",sans-serif}
+.adv-new{display:flex;align-items:center;gap:11px;padding:6px;border-radius:14px;background:#dff1ff17;flex:none}
+.adv-art{width:50px;height:50px;flex:none;border-radius:10px;overflow:hidden;display:grid;place-items:center;background:var(--lamp);color:#1d1030}
+.adv-art img{width:100%;height:100%;object-fit:cover;display:block}.adv-art svg{width:28px;height:28px}
+.adv-what{display:grid;font-size:13px;line-height:1.25}
+.adv-what b{font:400 19px/1.15 "Lilita One","Arial Black",sans-serif}
+.adv-acts{grid-column:1/-1;display:flex;justify-content:flex-end;gap:10px}
+.adv-acts button{min-height:50px}
+.adv-acts .primary{font-size:21px;padding:0 24px}
+.adv-acts .adv-to-map{margin-right:auto}
+@container (max-height:420px){.adv-card{padding:14px 18px;gap:10px 20px}.adv-big svg{width:50px;height:50px}.adv-big svg:nth-child(2){width:62px;height:62px}.adv-score h2{font-size:30px}.adv-acts button{min-height:46px}}
+@container (max-width:560px){.adv-card{grid-template-columns:minmax(0,1fr);grid-template-rows:auto;overflow-y:auto}.adv-acts{flex-wrap:wrap}}
+
+/* ---------- goal meter in the race ---------- */
+.adv-hud{position:absolute;left:50%;top:var(--st);transform:translateX(-50%);min-width:150px;max-width:min(300px,40cqw);display:grid;grid-template-columns:auto auto;align-items:baseline;justify-content:space-between;gap:4px 12px;padding:7px 13px 9px;border-radius:14px;background:#071634c7}
+.adv-hud span{font-size:13px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.adv-hud b{font:400 24px/1.05 "Lilita One","Arial Black",sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
+.adv-hud i{grid-column:1/-1;height:9px;border-radius:6px;background:#dff1ff33;overflow:hidden}
+.adv-hud u{display:block;height:100%;border-radius:6px;background:var(--lamp)}
+.adv-hud.warn{background:#a81f1fe6;outline:2px solid #ff9d8a}
+.adv-hud.warn u{background:#fff}
+/* on a phone the small map sits in the middle, so the meter goes to its right, before the clock */
+.touch .adv-hud{left:calc(50% + clamp(84px,13cqw,130px)/2 + 10px);transform:none;min-width:0;width:min(170px,22cqw);padding:6px 10px 8px}
+.touch .adv-hud b{font-size:20px}
+.touch .adv-hud span{font-size:12px}
+
+@media(prefers-reduced-motion:reduce){.adv *,.adv *::before{animation:none!important;transition:none!important}}

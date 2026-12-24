@@ -10,7 +10,7 @@ import { WebSocketServer } from 'ws';
 import { createRooms } from './rooms.js';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'web');
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.json': 'application/json', '.css': 'text/css', '.png': 'image/png', '.svg': 'image/svg+xml' };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.json': 'application/json', '.css': 'text/css', '.png': 'image/png', '.webp': 'image/webp', '.svg': 'image/svg+xml' };
 const PER_SECOND = 200, MAX_BYTES = 32 * 1024;
 
 export function lanAddresses(port) {

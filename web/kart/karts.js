@@ -64,6 +64,7 @@ function awning(q) { // striped canopy with a scalloped valance
   const n = 9, w = .47, out = []; for (let i = 0; i < n; i++) if (i % 2 === q) { const x = -w + (i + .5) * 2 * w / n, h = w / n; const z = -.05;
     out.push(box(b, [x, 1.5 + .05 * cos(x * 3), z + .32], [h, .014, .36], .01, q ? '#fff4dd' : W, { rot: [.2, 0, 0], k: .012 }), box(b, [x, 1.5 + .05 * cos(x * 3), z - .32], [h, .014, .36], .01, q ? '#fff4dd' : W, { rot: [-.12, 0, 0], k: .012 }), ell(b, [x, 1.425 + .05 * cos(x * 3), z + .675], [h, .06, .012], q ? '#fff4dd' : W, { k: .02 }), ell(b, [x, 1.455 + .05 * cos(x * 3), z - .675], [h, .06, .012], q ? '#fff4dd' : W, { k: .02 })); } return out; }
 
+export { tyre, rim, wheels, steerer, seat, tip, flat }; // shared bits for the shop karts in karts-special.js
 export const KARTS = [
   { id: 'kancil', name: 'Kancil', make: kancil }, { id: 'badai', name: 'Badai', make: badai }, { id: 'ombak', name: 'Ombak', make: ombak }, { id: 'gerobak', name: 'Gerobak Turbo', make: gerobak },
 ];

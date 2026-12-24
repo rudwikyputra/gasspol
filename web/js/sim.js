@@ -17,8 +17,22 @@ export const KART_STATS = {
   badai: { top: 27.4, accel: 1.2, turn: 1.6 },
   ombak: { top: 26.6, accel: 1.45, turn: 1.72 },
   gerobak: { top: 25.6, accel: 2.1, turn: 1.72 },
+  // shop specials (Adventure and free races only)
+  bajaj: { top: 26.2, accel: 1.9, turn: 1.95 },
+  becak: { top: 27.0, accel: 1.5, turn: 1.7 },
 };
+/* Adventure levels must be winnable by someone who drives well but knows no shortcuts, so rivals there
+   start lower and catch up less than in a plain race. */
+const STORY = { santai: 0.84, normal: 0.88, ngebut: 0.905 };
 export const DIFFICULTY = { santai: 0.9, normal: 0.965, ngebut: 1.02 };
+
+/* Adventure modes (docs/adventure.md). mode = { kind, goal }; the plain race has none of this. */
+export const PACE = 27.5; // metres per second of a well driven race: what time targets and the lava are measured in
+export const SOUP_FULL = 100;
+const NO_ITEMS = ['time', 'lava', 'bakso', 'chase'];
+const LAVA = { start: 30, wait: 1.5, speed: 0.87, leash: 42, touch: 1.6 }; // leash: how far behind it can ever drop
+const SOUP = { hole: 4.6, wall: 5, edge: 4, slide: 1.2, cool: 0.16, trip: 2100 }; // spill per hole or wall, per second, and the trip length it is meant for
+const THIEF = { lead: 30, rest: 2.4, dash: 1.5 }; // metres ahead at the start, seconds before the next hit counts, seconds of sprint after one
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const wrap = (d, len) => ((((d + len / 2) % len) + len) % len) - len / 2;
@@ -34,24 +48,125 @@ function seeded(seed) {
 /**
  * track: { len, start, laps?, sample(s) -> {k, line}, pads: [{s, x, len, half}], boxes: [{s, x}],
  *          walls?: [[s0, s1]], cuts?: see makeCut in path.js }
- * entries: [{ id, kart, bot }]  (grid order: first entry starts in front)
+ * entries: [{ id, kart, bot, stats?, look?, name? }]  (grid order: first entry starts in front)
+ * items: false = no crates. mode: { kind, goal } = an Adventure race, played by the first racer that isn't a bot.
  */
-export function createRace(track, entries, { difficulty = 'normal', laps = track.laps || LAPS, seed = 1 } = {}) {
+export function createRace(track, entries, { difficulty = 'normal', laps = track.laps || LAPS, seed = 1, items = true, mode = null } = {}) {
   const rnd = seeded(seed);
   const racers = entries.map((e, i) => ({
-    index: i, id: e.id, kart: e.kart, bot: !!e.bot, stats: KART_STATS[e.kart],
+    index: i, id: e.id, kart: e.kart, bot: !!e.bot, stats: e.stats || KART_STATS[e.kart], look: e.look, name: e.name,
     s: track.start - 5 - Math.floor(i / 2) * 3.6 - (i % 2) * 1.6, x: (i % 2 ? 1 : -1) * 2.1, psi: 0, v: 0,
     drift: 0, charge: 0, chain: 0, missed: false, boost: 0, spin: 0, safe: 0, item: null, itemWait: 0,
     yaw: 0, turnRate: 0, gasHeld: -1, prevTurbo: false, prevItem: false,
     lap: 1, place: i + 1, finished: null, lane: ((i * 0.618034) % 1) * 2 - 1,
-    cut: null, cd: 0, es: 0, joss: 0, bumped: 0,
+    cut: null, cd: 0, es: 0, joss: 0, bumped: 0, hits: 0, lead: 0,
     takes: !!e.bot && ((i * 0.618034) % 1) > 0.6, // some bots know the shortcuts
   }));
-  return {
+  const crates = items && !NO_ITEMS.includes(mode?.kind);
+  const race = {
     track, racers, laps, difficulty, rnd, time: -COUNT, events: [], done: 0,
-    boxes: track.boxes.map((b) => ({ s: b.s, x: b.x, off: 0 })),
-    shots: [], mines: [], nextId: 1,
+    boxes: crates ? track.boxes.map((b) => ({ s: b.s, x: b.x, off: 0 })) : [],
+    shots: [], mines: [], nextId: 1, mode, over: null,
   };
+  if (mode) setUp(race);
+  return race;
+}
+
+/* ---------- Adventure modes ---------- */
+/** The one the mode is about: the first racer that isn't a bot. */
+export const player = (race) => race.racers.find((r) => !r.bot) || race.racers[0];
+
+function setUp(race) {
+  const { kind, goal = {} } = race.mode, { track, rnd } = race, me = player(race);
+  for (const r of race.racers) r.takes = false; // shortcuts are the player's edge
+  if (kind === 'coins') {
+    // a few more than asked for, in short slanted rows spread over one lap
+    const total = Math.ceil((goal.coins ?? 20) * (1.25 + 0.15 * (race.racers.length - 1))), rows = Math.ceil(total / 5), gap = (track.len - 40) / rows, step = Math.min(4, gap / 6);
+    race.coins = [];
+    for (let i = 0, side = rnd() < 0.5 ? -1 : 1; i < rows; i++, side = -side) {
+      const x = side * (1.2 + rnd() * 2.2), slant = (rnd() - 0.5) * 0.9;
+      for (let k = 0; k < 5 && race.coins.length < total; k++) race.coins.push({ s: (track.start + 30 + i * gap + k * step) % track.len, x: clamp(x + (k - 2) * slant, -4.2, 4.2), got: false, back: 0 });
+    }
+    for (const r of race.racers) r.coins = 0;
+  } else if (kind === 'lava') race.lava = { s: me.s - LAVA.start, near: LAVA.start };
+  else if (kind === 'bakso') {
+    me.soup = SOUP_FULL; race.holes = [];
+    const n = Math.round(track.len / 48), gap = (track.len - 60) / n;
+    for (let i = 0; i < n; i++) race.holes.push({ s: (track.start + 45 + (i + rnd() * 0.5) * gap) % track.len, x: (rnd() * 2 - 1) * 3.8 });
+    race.jolt = 0;
+  } else if (kind === 'chase') {
+    const t = race.racers.find((r) => r !== me); if (!t) return;
+    t.s = me.s + THIEF.lead; t.x = 0; t.boost = THIEF.dash;
+    race.thief = { index: t.index, hits: 0, rest: 0 };
+  }
+}
+
+function end(race, win, why) {
+  if (race.over) return;
+  race.over = { win, why, time: race.time }; emit(race, 'over', player(race), { win, why });
+}
+
+function spill(race, r, amount, by) {
+  if (r.finished !== null || race.over) return;
+  const before = r.soup;
+  r.soup = Math.max(0, r.soup - amount * clamp(SOUP.trip / (race.laps * race.track.len), 0.5, 2)); // a long trip is no harder than a short one
+  // drips are told once for every 5 lost, a jolt every time
+  if (by === 'lubang' || by === 'dinding' || Math.ceil(before / 5) !== Math.ceil(r.soup / 5) && by !== 'dingin') emit(race, 'spill', r, { by, soup: r.soup });
+  if (r.soup <= 0) end(race, false, 'tumpah');
+}
+
+/* What the mode does each step, after everyone has moved. */
+function modeStep(race, dt) {
+  const { track } = race, len = track.len, me = player(race), { goal = {} } = race.mode;
+  if (race.coins) for (const c of race.coins) {
+    if (c.back > 0 && (c.back -= dt) <= 0) c.got = false;
+    if (c.got) continue;
+    for (const r of race.racers) {
+      if (r.finished !== null || r.cut !== null || Math.abs(r.x - c.x) > 1.5 || Math.abs(wrap(r.s - c.s, len)) > 1.4) continue;
+      c.got = true; if (r !== me) c.back = 4; // what a rival takes comes back, so there is always enough
+      r.coins += 1; emit(race, 'coin', r, { coins: r.coins }); break;
+    }
+  }
+  if (race.lava) {
+    const L = race.lava;
+    if (race.over) L.s = Math.min(me.s + 3, L.s + 5 * dt);
+    else if (me.finished === null && race.time > LAVA.wait) {
+      L.s = Math.max(L.s + PACE * LAVA.speed * (goal.pace ?? 1) * dt, me.s - LAVA.leash);
+      L.near = Math.min(L.near, me.s - L.s);
+      if (me.s - L.s <= LAVA.touch) { emit(race, 'caught', me); end(race, false, 'lahar'); }
+    }
+  }
+  if (race.holes) {
+    race.jolt = Math.max(0, race.jolt - dt);
+    const out = me.cut === null ? Math.max(0, Math.abs(me.x) - 5.3) : 0;
+    spill(race, me, SOUP.cool * dt, 'dingin');
+    if (out > 0 && me.v > 4) spill(race, me, SOUP.edge * Math.min(2, 0.6 + out * 0.4) * dt, 'tepi');
+    if (me.drift) spill(race, me, SOUP.slide * dt, 'geser');
+    for (const e of race.events) if (e.type === 'bump' && e.r === me.index && race.jolt <= 0) { race.jolt = 0.5; spill(race, me, SOUP.wall + e.force * 14, 'dinding'); break; }
+    if (race.jolt <= 0 && me.cut === null) for (const h of race.holes) {
+      if (Math.abs(me.x - h.x) > 1.15 || Math.abs(wrap(me.s - h.s, len)) > 1) continue;
+      race.jolt = 0.5; me.v *= 0.93; spill(race, me, SOUP.hole * clamp(me.v / 24, 0.2, 1.2), 'lubang'); break;
+    }
+  }
+  if (race.thief) {
+    const T = race.thief, t = race.racers[T.index]; T.rest = Math.max(0, T.rest - dt);
+    if (!race.over && (t.finished !== null || me.finished !== null)) end(race, false, 'lolos');
+  }
+}
+
+/* A knock between the player and the thief counts, then the thief gets a moment to run. */
+function ram(race, A, B) {
+  const T = race.thief, me = player(race), t = race.racers[T.index];
+  if (race.over || T.rest > 0 || !(A === t && B === me || A === me && B === t)) return;
+  T.hits += 1; T.rest = THIEF.rest; t.boost = Math.max(t.boost, THIEF.dash); me.v *= 0.92;
+  emit(race, 'ram', me, { other: t.index, hits: T.hits });
+  if (T.hits >= (race.mode.goal?.bumps ?? 5)) { t.boost = 0; end(race, true, 'berhenti'); }
+}
+
+/* Once the mode is decided the karts roll out; whoever lost, and the thief, brakes. */
+function rollOut(race, r) {
+  const stop = !race.over.win || race.thief?.index === r.index;
+  return { ...NO_INPUT, steer: botInput(race, r).steer, brake: stop && r.v > 1 };
 }
 
 const emit = (race, type, r, extra) => race.events.push({ type, r: r ? r.index : -1, ...extra });
@@ -79,7 +194,7 @@ function useItem(race, r) {
 
 function hit(race, r, by, from = -1) {
   if (r.safe > 0 || r.spin > 0 || r.joss > 0 || r.finished !== null) return false;
-  r.spin = 1.15; r.safe = 2.6; r.v *= 0.35; r.boost = 0; r.drift = 0; r.charge = 0; r.chain = 0;
+  r.spin = 1.15; r.safe = 2.6; r.v *= 0.35; r.boost = 0; r.drift = 0; r.charge = 0; r.chain = 0; r.hits += 1;
   emit(race, 'hit', r, { by, from }); return true;
 }
 
@@ -184,6 +299,7 @@ function drive(race, r, input, dt) {
   r.lap = clamp(Math.floor(progress(race, r) / len) + 1, 1, race.laps);
   if (r.finished === null && progress(race, r) >= race.laps * len) {
     r.finished = race.time; race.done += 1; r.item = null; emit(race, 'finish', r);
+    r.lead = race.racers.reduce((m, o) => (o === r ? m : Math.min(m, r.s - o.s)), Infinity) / Math.max(12, r.v); // seconds ahead of the next one
   }
 }
 
@@ -204,7 +320,32 @@ function botPace(race, r) {
   const base = DIFFICULTY[race.difficulty] ?? DIFFICULTY.normal;
   let me = null; for (const o of race.racers) if (!o.bot && (!me || o.s > me.s)) me = o; // the leading human
   if (!me) return base;
+  if (race.thief?.index === r.index) return thiefPace(race, r.s - me.s);
+  if (race.mode) return ((STORY[race.difficulty] ?? STORY.normal) - (race.mode.kind === 'duel' ? 0.02 : 0)) * (1 + clamp((me.s - r.s) * 0.0022, -0.1, 0.05)) * (1 + r.lane * 0.015);
   return base * (1 + clamp((me.s - r.s) * 0.0022, -0.07, 0.11)) * (1 + r.lane * 0.015);
+}
+
+// the thief lets nobody stay on its bumper for free, but never quite gets away either
+function thiefPace(race, gap) {
+  const base = (DIFFICULTY[race.difficulty] ?? DIFFICULTY.normal) / DIFFICULTY.normal;
+  return base * (gap > 70 ? 0.68 : gap > 30 ? 0.76 : gap > 0 ? 0.86 : 1.03);
+}
+
+/* Where a mode wants a computer driver to be on the road, or null. */
+function modeGoal(race, r, line) {
+  const len = race.track.len;
+  if (race.coins && r.finished === null) {
+    let best = null, near = 34;
+    for (const c of race.coins) { const d = wrap(c.s - r.s, len); if (!c.got && d > 1 && d < near && Math.abs(c.x - r.x) < (r.bot ? 1.6 : 0.6 + d * 0.28)) { near = d; best = c; } }
+    if (best) return best.x;
+  }
+  if (race.holes) for (const h of race.holes) { const d = wrap(h.s - r.s, len); if (d > -0.5 && d < 34 && Math.abs(h.x - line) < 1.9) return h.x > 0 ? h.x - 2.2 : h.x + 2.2; }
+  if (race.thief && !race.over) {
+    const t = race.racers[race.thief.index], me = player(race), d = t.s - me.s;
+    if (r === me && d > -2 && d < 40) return t.x;
+    if (r === t && d > 0 && d < 13 && Math.abs(t.x - me.x) < 2.6) return clamp(t.x + (t.x >= me.x ? 2.5 : -2.5), -4.5, 4.5); // swerve away
+  }
+  return null;
 }
 
 /** Input for a computer driver (also drives the player's kart after the finish line). */
@@ -218,11 +359,12 @@ export function botInput(race, r) {
   else if (r.takes) for (const c of track.cuts || []) { const d = wrap(r.s - c.from, len); if (d > -45 && d < 6) goal = c.side * 4.8; }
   for (const m of race.mines) { const d = wrap(m.s - r.s, len); if (d > 0 && d < 16 && Math.abs(m.x - goal) < 1.8) goal = m.x > 0 ? m.x - 2.4 : m.x + 2.4; }
   if (!r.item) for (const b of race.boxes) { const d = wrap(b.s - r.s, len); if (b.off <= 0 && d > 2 && d < 20 && Math.abs(b.x - r.x) < 2.6) { goal = b.x; break; } }
+  if (race.mode && !cut) goal = modeGoal(race, r, goal) ?? goal;
   const here = cut ? cut.sample(r.cd) : track.sample(r.s), want = Math.atan((goal - r.x) / look);
   const omega = -here.k * r.v * 0.72 + (want - r.psi) * 3.2;
   const bendy = !cut && Math.abs(ahead.k) > 0.028 || (r.drift && Math.abs(here.k) > 0.016);
   const driftDir = r.drift || Math.sign(-ahead.k);
-  const drift = !!(bendy && r.v > 15 && (r.drift || (Math.abs(r.x) < 3.5 && r.lane + race.rnd() > 0.2)));
+  const drift = !!(bendy && !race.holes && race.thief?.index !== r.index && r.v > 15 && (r.drift || (Math.abs(r.x) < 3.5 && r.lane + race.rnd() > 0.2)));
   let steer = omega / r.stats.turn;
   if (r.drift) steer = (omega / r.stats.turn - r.drift * 0.52) / 0.52;
   else if (drift) steer = driftDir * Math.max(0.3, Math.abs(steer));
@@ -236,7 +378,8 @@ export function botInput(race, r) {
     if (!r.prevItem && r.item === 'joss') item = true;
     else if (r.itemWait > 1 && !r.prevItem && ((r.item === 'turbo' && Math.abs(ahead.k) < 0.02) || (r.item === 'bola' && target) || (r.item === 'ranjau' && chaser) || r.itemWait > 7)) item = true;
   } else r.itemWait = 0;
-  return { steer: clamp(steer, -1, 1), gas: true, brake: false, drift, turbo: !!turboNow, item };
+  const wait = race.thief && !race.over && r === player(race) && race.racers[race.thief.index].s < r.s - 1; // ran past the thief: let it come
+  return { steer: clamp(steer, -1, 1), gas: !wait, brake: false, drift, turbo: !!turboNow, item };
 }
 
 function projectiles(race, dt) {
@@ -272,6 +415,7 @@ function contacts(race) {
     if (A.cut !== B.cut) continue; // one of them is on another road
     const ds = A.cut === null ? wrap(A.s - B.s, len) : A.cd - B.cd, dx = A.x - B.x;
     if (Math.abs(ds) >= 2.7 || Math.abs(dx) >= 1.75) continue;
+    if (race.thief) ram(race, A, B);
     const push = (1.75 - Math.abs(dx)) * 0.2, side = dx >= 0 ? 1 : -1, edge = (o) => (o.cut !== null ? LANE : o.bot ? WALL : LIMIT);
     A.x = clamp(A.x + side * push, -edge(A), edge(A)); B.x = clamp(B.x - side * push, -edge(B), edge(B));
     // an Extrajoss driver sends the other one flying
@@ -301,8 +445,8 @@ export function stepRace(race, inputs = [], dt = STEP) {
   if (before < 0 && race.time >= 0) emit(race, 'go');
   else if (race.time < 0 && Math.ceil(-before) !== Math.ceil(-race.time)) emit(race, 'count', null, { n: Math.ceil(-race.time) });
   for (const b of race.boxes) b.off = Math.max(0, b.off - dt);
-  for (const r of race.racers) drive(race, r, r.finished !== null || !inputs[r.index] ? botInput(race, r) : inputs[r.index], dt);
-  if (race.time >= 0) { projectiles(race, dt); contacts(race); standings(race); }
+  for (const r of race.racers) drive(race, r, race.over ? rollOut(race, r) : r.finished !== null || !inputs[r.index] ? botInput(race, r) : inputs[r.index], dt);
+  if (race.time >= 0) { projectiles(race, dt); contacts(race); standings(race); if (race.mode) modeStep(race, dt); }
 }
 
 /** Times for everyone, estimating those still on the road. */
