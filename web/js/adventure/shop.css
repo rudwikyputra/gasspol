@@ -1,0 +1,115 @@
+/* Garage and shop of the Adventure mode. Sizes follow #app (a size container), also when the phone screen is turned. */
+.shop{--shop-w:clamp(340px,45cqw,440px);position:absolute;inset:0;z-index:3;pointer-events:none}
+.shop>*{pointer-events:auto}
+.shop button{white-space:nowrap}
+.shop button:focus-visible{outline:3px solid var(--lamp);outline-offset:-3px}
+.shop-ic{width:1.15em;height:1.15em;flex:none;vertical-align:-.2em}
+
+/* left: back, purse, drivers */
+.shop-top{position:absolute;left:var(--sl);top:var(--st);display:flex;gap:10px;align-items:center}
+.shop .shop-top button{background:var(--panel)}
+.shop-purse{display:flex;gap:14px;min-height:44px;align-items:center;padding:0 14px;border-radius:13px;background:var(--panel);border:1px solid var(--line);font:400 20px/1 "Lilita One","Arial Black",sans-serif;font-variant-numeric:tabular-nums}
+.shop-purse span{display:flex;gap:6px;align-items:center}
+.shop-who{position:absolute;left:var(--sl);bottom:var(--sb);max-width:calc(100% - var(--sl) - var(--sr) - var(--shop-w) - 12px);pointer-events:none}
+.shop-who h2{margin:0 0 8px;font-size:clamp(28px,4.5cqw,54px);line-height:1;text-shadow:0 2px 10px #000a}
+.shop-drivers{display:flex;gap:7px;overflow-x:auto;pointer-events:auto;scrollbar-width:none}
+.shop .shop-drivers button{position:relative;flex:none;width:64px;height:64px;padding:0;border:3px solid #ffffff2e;border-radius:14px;overflow:hidden;background:#2c5359}
+.shop .shop-drivers button[aria-pressed=true]{border-color:var(--lamp)}
+.shop-drivers .shop-art{width:100%;height:100%;border-radius:0}
+.shop-drivers [aria-disabled=true] .shop-art{filter:grayscale(1) brightness(.4)}
+.shop-drivers small{position:absolute;inset:auto 0 3px;text-align:center;font-size:12px;line-height:1.1;text-shadow:0 1px 3px #000}
+
+/* right: the panel, thin enough to see the garage through it */
+.shop-panel{position:absolute;right:var(--sr);top:var(--st);bottom:var(--sb);width:var(--shop-w);display:flex;flex-direction:column;gap:8px;padding:8px;border-radius:20px;background:#0a1c40b8;border:1px solid var(--line)}
+.shop-tabs{display:flex;gap:2px;overflow-x:auto;flex:none;scrollbar-width:none}
+.shop .shop-tabs button{flex:1 0 auto;padding:0 9px;border:0;background:none;font-size:14px;border-radius:12px}
+.shop .shop-tabs button:hover{background:#dff1ff1f}
+.shop .shop-tabs button[aria-selected=true]{background:var(--ice);color:var(--night)}
+.shop-body{flex:1 1 0;min-height:0;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;scrollbar-width:thin;scrollbar-color:#dff1ff4d transparent}
+.shop-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.shop .shop-card{display:grid;gap:3px;justify-items:center;align-content:start;padding:5px 4px 8px;border:2px solid transparent;background:#dff1ff14}
+.shop .shop-card:hover{background:#dff1ff26}
+.shop .shop-card[aria-pressed=true]{border-color:var(--lamp);background:#ffb45e26;color:var(--ice)}
+.shop-card b{max-width:100%;font-size:13px;line-height:1.15;white-space:normal;text-align:center}
+.shop-card small{display:flex;gap:3px;align-items:center;font-size:13px;line-height:1.2;margin-top:auto}
+.shop-card small.on{color:var(--lamp)}
+.shop-card.dim .shop-art{opacity:.45}
+.shop-art{display:block;position:relative;width:72px;height:72px;border-radius:12px;overflow:hidden}
+svg.shop-art{padding:7px}
+span.shop-art{background:#2c5359}
+span.shop-art::before{content:attr(data-letter);position:absolute;inset:0;display:grid;place-content:center;font:400 26px/1 "Lilita One","Arial Black",sans-serif}
+.shop-art img{position:relative;display:block;width:100%;height:100%;object-fit:cover;pointer-events:none}
+
+/* what is picked, and its one button */
+.shop-foot{flex:none;display:grid;gap:8px;padding:8px 4px 2px;border-top:1px solid var(--line)}
+.shop-deal{display:flex;gap:10px;align-items:center;justify-content:space-between}
+.shop-deal b,.shop-mod b{display:block;font:400 20px/1.1 "Lilita One","Arial Black",sans-serif}
+.shop-deal span{display:block;font-size:13px;line-height:1.25}
+.shop .shop-go{flex:none;min-height:46px;gap:6px;background:var(--lamp);border-color:var(--lamp);color:#1d1030;font:400 18px/1 "Lilita One","Arial Black",sans-serif}
+.shop .shop-go:hover{background:#ffc67f}
+.shop .shop-go[aria-disabled=true]{background:#dff1ff1f;border-color:var(--line);color:var(--ice);cursor:default}
+.shop .shop-go:focus-visible{outline-color:var(--ice)}
+.shop-stats{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:4px 12px}
+.shop-stats span{display:flex;justify-content:space-between;font-size:13px;line-height:1.3}
+.shop-stats em{font-style:normal;font-variant-numeric:tabular-nums}
+.shop-stats i{display:block;position:relative;height:8px;border-radius:9px;background:#dff1ff26;overflow:hidden}
+.shop-stats u,.shop-stats s{position:absolute;left:0;top:0;bottom:0;border-radius:9px;background:#7ff0a8;transition:width .25s}
+.shop-stats s{background:var(--lamp)}
+
+/* upgrades */
+.shop-mine{display:flex;gap:6px;overflow-x:auto;margin-bottom:8px;scrollbar-width:none}
+.shop .shop-mine button{flex:none;gap:7px;padding:2px 12px 2px 3px;font-size:14px;border:2px solid transparent}
+.shop .shop-mine button[aria-pressed=true]{background:#ffb45e26;border-color:var(--lamp);color:var(--ice)}
+.shop-mine .shop-art{width:38px;height:38px;border-radius:9px}
+.shop-mine .shop-art::before{font-size:18px}
+.shop-mods{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.shop-mod{display:flex;flex-direction:column;gap:8px;padding:10px;border-radius:14px;background:#dff1ff14}
+.shop-modhead{display:flex;justify-content:space-between;align-items:center;gap:6px}
+.shop-pips{display:flex;gap:4px}
+.shop-pips i{width:14px;height:8px;border-radius:5px;background:#dff1ff33}.shop-pips i.on{background:var(--lamp)}
+.shop-mod p{margin:0;font-size:13px;line-height:1.3}
+.shop-mod .shop-stats{grid-auto-flow:row}
+.shop-mod .shop-go{margin-top:auto;padding:0 8px;font-size:17px}
+.shop-mod small{min-height:1.2em;text-align:center;font-size:13px;line-height:1.2}
+
+/* short messages, over the left half so they never cover the button */
+.shop-say{position:absolute;right:calc(100% + 12px);top:52px;margin:0;width:max-content;max-width:min(320px,calc(100cqw - var(--shop-w) - 60px));padding:10px 14px;border-radius:13px;background:#dff1ff;color:var(--night);font-weight:800;line-height:1.25;opacity:0;transition:opacity .2s;pointer-events:none}
+.shop-say.on{opacity:1}
+.shop-say.bad{background:#ffd9c7;color:#5a1606}
+
+/* phone, landscape */
+@container (max-height:480px){
+  .shop-panel{gap:6px;padding:6px;border-radius:16px}
+  .shop-top{gap:7px}
+  .shop-purse{gap:11px;padding:0 11px;font-size:18px}
+  .shop-who h2{margin-bottom:5px;font-size:26px}
+  .shop-drivers{gap:5px}
+  .shop .shop-drivers button{width:46px;height:46px;border-width:2px;border-radius:11px}
+  .shop-drivers small{font-size:11px;bottom:1px}
+  .shop-tabs{gap:1px}
+  .shop .shop-tabs button{padding:0 4px;font-size:13px}
+  .shop-grid{gap:5px}
+  .shop .shop-card{padding:3px 3px 6px;gap:2px}
+  .shop-card b,.shop-card small{font-size:12px}
+  .shop-art{width:46px;height:46px}
+  svg.shop-art{padding:4px}
+  .shop-foot{gap:5px;padding:6px 3px 0}
+  .shop-deal b,.shop-mod b{font-size:17px}
+  .shop-deal span{font-size:12px}
+  .shop .shop-go{min-height:44px;font-size:17px;padding:0 12px}
+  .shop-stats span{font-size:12px;line-height:1.2}
+  .shop-stats i{height:6px}
+  .shop-mine{margin-bottom:6px}
+  .shop-mod{gap:5px;padding:7px 8px}
+  .shop-mod p{display:none}
+  .shop-mod small{font-size:12px}
+}
+/* a narrow, tall window: panel along the bottom */
+@container (max-width:640px) and (min-height:481px){
+  .shop{--shop-w:calc(100cqw - var(--sl) - var(--sr))}
+  .shop-panel{top:auto;height:52cqh}
+  .shop-who{max-width:calc(100% - var(--sl) - var(--sr));bottom:calc(var(--sb) + 52cqh + 10px)}
+  .shop-who h2{display:none}
+  .shop .shop-drivers button{width:50px;height:50px}
+  .shop-say{right:0;top:auto;bottom:calc(100% + 72px);max-width:90cqw}
+}

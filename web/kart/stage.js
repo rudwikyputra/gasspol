@@ -2,9 +2,12 @@
 import * as THREE from 'three';
 import { Driver } from './rig.js';
 import { Kart, KARTS } from './karts.js';
+import { ALL_KARTS, SPECIAL_KARTS, findKart } from './karts-special.js';
+import { applyLook } from './cosmetics.js';
 import { DRIVERS } from './drivers.js';
 import { createGarage } from './garage.js';
 const { sin, cos, PI, min, max, exp } = Math, damp = (a, b, k, dt) => a + (b - a) * (1 - exp(-k * dt));
+const roofed = (id) => id === 'gerobak' || id === 'bajaj'; // tall karts need the camera further back
 const back = (x) => { const c = 1.9; return 1 + (c + 1) * (x - 1) ** 3 + c * (x - 1) ** 2; };
 
 export class Stage {
@@ -14,9 +17,12 @@ export class Stage {
   }
   give(id, geo) { this.geo[id] = geo; }
   driver(id) { return this.drivers[id] || (this.drivers[id] = new Driver(DRIVERS.find((d) => d.id === id).make(), { geo: this.geo[id], fur: this.q > 1 ? 10 : this.q ? 6 : false, detail: this.geo[id] ? 1 : .8 })); }
-  kart(id) { return this.karts[id] || (this.karts[id] = new Kart(KARTS.find((k) => k.id === id), { geo: this.geo[id], detail: this.geo[id] ? 1 : .75 })); }
-  setDriver(id, quick) { if (this.did === id) return; const o = this.D; if (o) { this.out = o; this.outT = 0; } this.did = id; const d = this.D = this.driver(id); this.def = DRIVERS.find((x) => x.id === id); if (this.out === d) { this.out = null; } this.scene.add(d.group); d.sat = this.view === 'kart' ? 1 : 0; this.inT = quick ? 9 : 0; d.snapPose(d.sat ? 'drive' : 'stand', this.K?.anchors); this.K?.paint(this.def.color, this.def.accent); this.yaw = 0; if (!quick) d.cheer(); }
-  setKart(id, quick) { if (this.kid === id) return; if (this.K) this.table.remove(this.K.group); this.kid = id; const k = this.K = this.kart(id); if (this.def) k.paint(this.def.color, this.def.accent); this.table.add(k.group); k.group.position.y = .15; this.kT = quick ? 9 : 0; if (this.D) this.D.anchors = k.anchors; }
+  kart(id) { return this.karts[id] || (this.karts[id] = new Kart(findKart(id), { geo: this.geo[id], detail: this.geo[id] ? 1 : .75 })); }
+  setDriver(id, quick) { if (this.did === id) return; const o = this.D; if (o) { this.out = o; this.outT = 0; } this.did = id; const d = this.D = this.driver(id); this.def = DRIVERS.find((x) => x.id === id); if (this.out === d) { this.out = null; } this.scene.add(d.group); d.sat = this.view === 'kart' ? 1 : 0; this.inT = quick ? 9 : 0; d.snapPose(d.sat ? 'drive' : 'stand', this.K?.anchors); this.dress(); this.yaw = 0; if (!quick) d.cheer(); }
+  setKart(id, quick) { if (this.kid === id) return; if (this.K) this.table.remove(this.K.group); this.kid = id; const k = this.K = this.kart(id); this.dress(); this.table.add(k.group); k.group.position.y = .15; this.kT = quick ? 9 : 0; if (this.D) this.D.anchors = k.anchors; }
+  /** try on paint, hat, outfit and glasses: { paint, hat, outfit, glasses }, {} = plain. Stays on when the driver or kart changes. */
+  setLook(look) { this.wear = look || {}; this.dress(); }
+  dress() { const { K, D, def, wear = {} } = this; if (K) { applyLook({ kart: K }, {}); if (def) K.paint(def.color, def.accent); applyLook({ kart: K }, wear); } if (D) applyLook({ driver: D }, wear); }
   setView(v) { this.view = v; this.zoom = 1; this.tilt = 0; if (v !== 'kart') this.yaw = 0; if (this.D) this.D.setPose(v === 'kart' ? 'drive' : 'stand', this.K?.anchors); }
   /** move the picture's centre: x,y in fractions of the screen, w = share of the height that is free for the picture */
   frameArea(x, y, free) { this.area = [x, y, free]; }
@@ -37,7 +43,7 @@ export class Stage {
     // camera
     const H = D ? D.def.bones.find((b) => b[0] === 'head')[2][1] : .9, top = { nara: 1.24, bimo: 1.42, kelip: .9, rangga: 1.5, baut: 1.36, guri: 1.16 }[this.did] || 1.3, asp = this.w / this.h, [ax, ay, free] = this.area || [0, 0, .8], narrow = min(1, asp * 1.12);
     let hh, tg, az, el; if (V === 'wajah') { hh = { nara: .68, bimo: .78, kelip: .58, rangga: .74, baut: .74, guri: .72 }[this.did] || .7; tg = [-.28, H + { rangga: .1, guri: .2, kelip: .15, baut: .2 }[this.did] || H + .14, 1.74]; az = .1; el = .05; if (!Number.isFinite(tg[1])) tg[1] = H + .14; hh /= min(1, asp * 1.35); }
-    else if (V === 'kart') { const cart = this.kid === 'gerobak'; hh = max(cart ? 1.95 : 1.7, 2.35 / asp * free); tg = [.75, cart ? .84 : .68, -.1]; az = -.12; el = .2; } else { hh = max(top * 1.12, 1.25); tg = [asp > 1 ? -.02 : -.24, top * .5, 1.4]; az = .13; el = .1; hh = max(hh, ({ bimo: 1.32, guri: 1.25 }[this.did] || 1.0) / asp * free); }
+    else if (V === 'kart') { const cart = roofed(this.kid); hh = max(cart ? 1.95 : 1.7, 2.35 / asp * free); tg = [.75, cart ? .84 : .68, -.1]; az = -.12; el = .2; } else { hh = max(top * 1.12, 1.25); tg = [asp > 1 ? -.02 : -.24, top * .5, 1.4]; az = .13; el = .1; hh = max(hh, ({ bimo: 1.32, guri: 1.25 }[this.did] || 1.0) / asp * free); }
     this.hh = damp(this.hh || hh, hh, 4, dt); const d = (this.hh / free) / (2 * Math.tan(this.cam.fov * PI / 360)) * this.zoom, E = THREE.MathUtils.clamp(el + this.tilt, -.02, .7); const sway = mv * sin(t * .35) * .035; void narrow;
     this.tgt.lerp(new THREE.Vector3(...tg), 1 - exp(-4 * dt)); const p = new THREE.Vector3(this.tgt.x + sin(az + sway) * cos(E) * d, max(.12, this.tgt.y + sin(E) * d), this.tgt.z + cos(az + sway) * cos(E) * d); this.pos.lerp(p, 1 - exp(-5 * dt)); this.cam.position.copy(this.pos); this.cam.lookAt(this.tgt);
     this.off[0] = damp(this.off[0], ax, 5, dt); this.off[1] = damp(this.off[1], ay, 5, dt); this.cam.setViewOffset(this.w, this.h, -this.off[0] * this.w, -this.off[1] * this.h, this.w, this.h); this.cam.updateProjectionMatrix(); this.cam.updateMatrixWorld();
@@ -49,9 +55,9 @@ export class Stage {
   portrait(kind, id, s) {
     const S = this.ps || (this.ps = (() => { const c = new THREE.Scene(); c.environment = this.scene.environment; c.environmentIntensity = .8; const k = new THREE.DirectionalLight('#fff0d8', 3.4); k.position.set(2, 2.6, 3); const r = new THREE.DirectionalLight('#8fdcff', 3); r.position.set(-3, 1.5, -2); c.add(k, r, new THREE.HemisphereLight('#fff', '#a07060', .7)); return c; })()), c = new THREE.PerspectiveCamera(22, 1, .1, 20), r = this.r;
     let o, par, d; if (kind === 'driver') { d = DRIVERS.find((x) => x.id === id); const w = this.driver(id); par = w.group.parent; o = w.group; const was = [o.position.clone(), o.rotation.y, w.look, w.mode, w.target]; w.look = null; o.position.set(0, 0, 0); o.scale.setScalar(1); o.rotation.y = id === 'rangga' ? .75 : .38; S.background = C2(d.color, id); S.add(o); w.lookQ = [-.4, 0]; w.snapPose('stand'); const h = w.def.bones.find((b) => b[0] === 'head')[2][1], f = { nara: [.13, 1.62], bimo: [.14, 1.95], kelip: [.14, 1.42], rangga: [.1, 1.72, .05], baut: [.21, 1.85], guri: [.22, 2.0] }[id]; c.position.set(f[2] || 0, h + f[0] + .1, f[1]); c.lookAt(f[2] || 0, h + f[0], 0); shot(this); par ? par.add(o) : S.remove(o); o.position.copy(was[0]); o.rotation.y = was[1]; w.look = was[2]; if (par) w.snapPose(was[4] ? 'drive' : 'stand', this.K?.anchors); }
-    else { const w = this.kart(id); par = w.group.parent; o = w.group; const y = o.position.y; w.paint('#d8452f', '#ffc23a'); o.position.y = 0; o.scale.setScalar(1); const R = new THREE.Group(); R.add(o); R.rotation.y = .75; S.add(R); S.background = new THREE.Color('#1f6d71'); const ta = id === 'gerobak'; c.position.set(0, ta ? 1.7 : 1.5, ta ? 6.6 : 5.6); c.lookAt(0, ta ? .78 : .36, 0); w.update(0, 0); shot(this); S.remove(R); if (par) { par.add(o); } o.position.y = y; if (this.def) w.paint(this.def.color, this.def.accent); }
+    else { const w = this.kart(id); par = w.group.parent; o = w.group; const y = o.position.y; applyLook({ kart: w }, {}); w.paint('#d8452f', '#ffc23a'); o.position.y = 0; o.scale.setScalar(1); const R = new THREE.Group(); R.add(o); R.rotation.y = .75; S.add(R); S.background = new THREE.Color('#1f6d71'); const ta = roofed(id); c.position.set(0, ta ? 1.7 : 1.5, ta ? 6.6 : 5.6); c.lookAt(0, ta ? .78 : .36, 0); w.update(0, 0); shot(this); S.remove(R); if (par) { par.add(o); } o.position.y = y; if (w === this.K) this.dress(); }
     function shot(st) { const sm = r.shadowMap.enabled, sz = st.w ? [st.w, st.h] : [s, s], pr = r.getPixelRatio(); c.updateMatrixWorld(); r.setScissorTest(true); r.setViewport(0, 0, s / pr, s / pr); r.setScissor(0, 0, s / pr, s / pr); r.render(S, c); r.render(S, c); /* twice: the first pass after a light change can miss skinned meshes */ r.setScissorTest(false); r.setViewport(0, 0, ...sz); void sm; }
   }
 }
 const C2 = (c, id) => new THREE.Color({ nara: '#ffb347', bimo: '#c8372d', kelip: '#17a3b5', rangga: '#e3b04b', baut: '#e8622c', guri: '#1f7f82' }[id] || c);
-export { DRIVERS, KARTS };
+export { DRIVERS, KARTS, SPECIAL_KARTS, ALL_KARTS };

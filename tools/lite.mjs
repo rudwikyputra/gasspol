@@ -2,7 +2,7 @@
 import fs from 'node:fs'; import zlib from 'node:zlib'; import { MeshoptSimplifier as S, MeshoptEncoder as E } from 'meshoptimizer'; import { unpack } from '../web/kart/baked.js';
 const at = (p) => new URL('../web/kart/' + p, import.meta.url);
 await S.ready; await E.ready; fs.mkdirSync(at('lite'), { recursive: true });
-for (const id of ['nara', 'bimo', 'kelip', 'rangga', 'baut', 'guri', 'kancil', 'badai', 'gerobak', 'ombak']) {
+for (const id of ['nara', 'bimo', 'kelip', 'rangga', 'baut', 'guri', 'kancil', 'badai', 'gerobak', 'ombak', 'bajaj', 'becak']) {
   const file = JSON.parse(fs.readFileSync(at(`baked/${id}.json`))), get = await unpack(file), chunks = [], out = []; let T0 = 0, T1 = 0;
   file.layers.forEach((L, li) => { if (!L) return out.push(null); const g = get(li), a = g.attributes, n = a.position.count, I = new Uint32Array(g.index.array), at = new Float32Array(n * 6); T0 += I.length / 3;
     for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) { at[i * 6 + k] = a.normal.array[i * 3 + k]; at[i * 6 + 3 + k] = Math.sqrt(a.color.array[i * 3 + k]); }

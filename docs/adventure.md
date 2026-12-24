@@ -43,6 +43,8 @@ Helm Hitam di lintasan = `{ id: 'baut', kart: 'badai', look: { hat: 'helm-hitam'
 - `entries[i] = { id, kart, bot, stats?, look?, name? }`; `racer.stats = e.stats || KART_STATS[e.kart]`.
 - Keadaan mode: `race.coins = [{ s, x, got }]` dan `racer.coins`; `race.lava = { s }`; `racer.soup` (100 turun ke 0); `race.thief = { index, hits }`; `race.over = null | { win, why }` kalau mode selesai sebelum finis (terkejar lahar, kuah habis, pencuri berhenti atau lolos).
 - Event baru: `coin`, `spill`, `caught`, `ram`, `over`.
+- Babak bakso punya lubang jalan (`race.holes`) yang menumpahkan kuah. `verdict.bumps` dan `starGoals(level, rules)` tersedia untuk layar.
+- Di balapan ber-`mode`, lawan sedikit lebih pelan dan tidak pakai jalan pintas, supaya pemain yang pakai jalan pintas diuntungkan.
 - `snapshot/restore` tidak perlu membawa keadaan mode (Adventure hanya main sendiri).
 
 ## Penilaian (`web/js/adventure/goals.js`, murni)
@@ -61,7 +63,7 @@ Awal permainan: hanya Nara dan Kancil. Multiplayer tetap bebas semua dengan stat
 - `record(level, verdict)` → `{ coins, stars, newStars, unlocked: [{ type: 'driver'|'kart'|'item', id, name }] }`
 - `freeRace(place)` → `{ coins }` (balapan biasa juga dapat koin)
 - `driverUnlocked(id)`, `kartState(id)` → `'owned' | 'buyable' | 'locked'`
-- `owns(itemId)`, `buy(itemId)` → `{ ok, why }` (kart, paint, hat, outfit, glasses)
+- `owns(itemId, slot?)`, `buy(itemId, slot?)` → `{ ok, why }` (kart, paint, hat, outfit, glasses); `slot` wajib untuk id yang ada di dua slot (`batik`, `hitam`)
 - `modLevel(kartId, modId)`, `buyMod(kartId, modId)` → `{ ok, why }`
 - `equip(slot, targetId, itemId | null)`: `slot = 'paint'` (target kart) atau `'hat' | 'outfit' | 'glasses'` (target pembalap)
 - `look(driverId, kartId)` → `{ paint?, hat?, outfit?, glasses? }`

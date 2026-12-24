@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { MOON, smooth, noise } from './common.js';
 import { START } from './curve.js';
+import { patternShader } from '../kart/cosmetics.js';
 
 const lerp = (a, b, t) => a + (b - a) * t, mix = (a, b, t) => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
 const SKY = [0.17, 0.31, 0.50], GROUND = [0.07, 0.08, 0.19], MOONLIGHT = [0.50, 0.64, 0.86], BODY = [0.012, 0.030, 0.078];
@@ -98,7 +99,11 @@ function sceneryPair(mesh) {
 }
 function racerMat(m) {
   if (!m.isMeshStandardMaterial || m.defines?.USE_UV !== undefined || m.customProgramCacheKey?.().startsWith('eye')) return m;
-  return once('r' + m.uuid, () => new THREE.MeshLambertMaterial({ color: m.color, vertexColors: m.vertexColors, emissive: m.emissive, emissiveIntensity: m.emissiveIntensity, side: m.side, transparent: m.transparent, opacity: m.opacity }));
+  return once('r' + m.uuid, () => {
+    const made = new THREE.MeshLambertMaterial({ color: m.color, vertexColors: m.vertexColors, emissive: m.emissive, emissiveIntensity: m.emissiveIntensity, side: m.side, transparent: m.transparent, opacity: m.opacity }), L = m.userData.look;
+    if (L?.pattern) { made.onBeforeCompile = (s) => patternShader(s, L); made.customProgramCacheKey = () => 'lite-pattern|' + L.pattern; } // bought paint and clothes
+    return made;
+  });
 }
 
 const blobTexture = (() => { let t = null; return () => { if (t) return t; const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 6, 32, 32, 31); gr.addColorStop(0, 'rgba(0,0,0,.75)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return (t = new THREE.CanvasTexture(c)); }; })();

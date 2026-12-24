@@ -21,3 +21,11 @@ Satu konsep, satu nama, di layar, kode, dan obrolan.
 | HP masing-masing | `each`, `guest` | Mode saat tiap pemain melihat balapan di perangkatnya sendiri |
 | Room | `rooms`, kode 4 huruf | Ruangan tempat layar dan HP tersambung |
 | Jalur | `route` | Cara tersambung: `server` (npm start), `relay` (Cloudflare), `p2p` (WebRTC) |
+| Petualangan | `adventure`, `web/js/adventure/` | Mode cerita "Busi Emas", main sendiri |
+| Bab | `chapter`, `CHAPTERS` | 5 bagian cerita, masing-masing dengan pembalap dan kart sendiri |
+| Level | `level`, `LEVELS` | Satu tantangan di dalam bab (40 semuanya) |
+| Duel | `kind: 'duel'` | Balapan 1 lawan 1 di ujung bab |
+| Babak bonus | `lava`, `bakso`, `chase` | Kabur dari lahar, antar bakso, kejar pencuri |
+| Bintang | `stars` | Nilai 1 sampai 3 per level; membuka kunci, tidak pernah berkurang |
+| Koin | `coins` | Uang di dalam game untuk belanja di Toko; bukan uang asli |
+| Toko | `shop`, `CATALOG` | Beli mobil, modifikasi, cat, topi, baju, kacamata |

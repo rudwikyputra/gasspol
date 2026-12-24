@@ -22,7 +22,7 @@ try {
   await page.goto(`http://127.0.0.1:${server.address().port}/`);
   const pictures = await page.evaluate(async (size) => {
     const THREE = await import('three');
-    const { Stage, DRIVERS, KARTS } = await import('./kart/stage.js');
+    const { Stage, DRIVERS, ALL_KARTS: KARTS } = await import('./kart/stage.js');
     const { unpack } = await import('./kart/baked.js');
     const canvas = document.body.appendChild(document.createElement('canvas'));
     const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });

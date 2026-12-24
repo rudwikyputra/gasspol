@@ -4,7 +4,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
-import { U, clamp, lerp, smooth, rng } from './common.js';
+import { U, clamp, lerp, smooth, rng, noise } from './common.js';
 import { Puffs } from './fx.js';
 import { makeRacer } from './racers.js';
 import { prepareRacer, lookRacer, resetLite } from './lite.js';
@@ -56,6 +56,7 @@ function itemKit(scene, boxes, onTrack, look = {}) {
   };
   return {
     update(race, t) {
+      ice.visible = edges.visible = core.visible = race.boxes.length > 0; // some Adventure levels have no crates
       race.boxes.forEach((b, i) => {
         const k = b.off > 0 ? 0 : 1; p.copy(base[i]); p.y += Math.sin(t * 2.4 + i) * 0.14; e.set(t * 0.7 + i, t * 1.1 + i * 2, 0.4); s.setScalar(k || 0.0001); M.compose(p, q.setFromEuler(e), s); ice.setMatrixAt(i, M); edges.setMatrixAt(i, M); core.setMatrixAt(i, M);
       });
@@ -65,6 +66,111 @@ function itemKit(scene, boxes, onTrack, look = {}) {
     },
     positions: () => [...shots.values()].map((m) => m.position),
   };
+}
+
+/* A round flat or turned shape with one colour per ring: rings = [[radius, y, [r, g, b]], ...]. */
+function rings(list, seg = 16) {
+  const pos = [], col = [], ix = [], n = seg + 1;
+  for (const [r, y, c] of list) for (let i = 0; i < n; i++) { const a = (i / seg) * Math.PI * 2; pos.push(Math.cos(a) * r, y, Math.sin(a) * r); col.push(...c); }
+  for (let k = 0; k < list.length - 1; k++) for (let i = 0; i < seg; i++) { const a = k * n + i, b = a + n; ix.push(a, a + 1, b, a + 1, b + 1, b); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(ix); return g;
+}
+const paint = (o = {}) => new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, ...o });
+
+/* What an Adventure mode adds to the picture (docs/adventure.md): coins, potholes and the bowl, the lava, a mark
+   over the thief. Everything is made the first time a race needs it and hidden again in a plain race. Colours are
+   unlit, so both looks show the same. */
+function modeKit(scene, onTrack, height, spray, sparks) {
+  const M = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), one = V(1, 1, 1), none = V(1e-4, 1e-4, 1e-4), v = V(), v2 = V(), left = V(), o = {}, rnd = rng(31);
+  let coins = null, holes = null, bowl = null, lava = null, mark = null;
+  const many = (geo, mat, n) => { const m = new THREE.InstancedMesh(geo, mat, n); m.frustumCulled = false; m.userData.key = null; scene.add(m); return m; };
+  const fresh = (m, n, make) => { if (m && m.count === n) return m; if (m) { scene.remove(m); m.geometry.dispose(); m.material.dispose(); m.dispose(); } return make(n); };
+
+  function drawCoins(race, t) {
+    const list = race.coins; if (coins) coins.visible = !!list; if (!list) return;
+    coins = fresh(coins, list.length, (n) => {
+      const rim = [2.3, 1.45, 0.22], groove = [0.95, 0.46, 0.04], face = [1.75, 1.0, 0.12];
+      const side = [[0, 0.07, face], [0.3, 0.07, face], [0.32, 0.03, groove], [0.42, 0.03, groove], [0.44, 0.08, rim], [0.54, 0.08, rim]];
+      return many(rings([...side, ...side.map(([r, y, c]) => [r, -y, c]).reverse()]).rotateX(Math.PI / 2), paint(), n);
+    });
+    coins.visible = true;
+    if (coins.userData.key !== list) { coins.userData.key = list; coins.userData.was = list.map((c) => c.got); coins.userData.at = list.map((c) => onTrack(c.s, c.x, 0.8, {}).p.clone()); }
+    const { at, was } = coins.userData;
+    list.forEach((c, i) => {
+      if (c.got && !was[i]) for (let k = 0; k < 8; k++) sparks.emit(at[i], v2.set((rnd() - 0.5) * 6, 2 + rnd() * 4, (rnd() - 0.5) * 6), 0.07, [1, 0.72, 0.12], 0.35 + rnd() * 0.25);
+      was[i] = c.got;
+      v.copy(at[i]).y += Math.sin(t * 3 + i * 0.6) * 0.08;
+      coins.setMatrixAt(i, M.compose(v, q.setFromEuler(e.set(0, t * 3.4 + i * 0.5, 0)), c.got ? none : one));
+    });
+    coins.instanceMatrix.needsUpdate = true;
+  }
+
+  function drawHoles(race) {
+    const list = race.holes; if (holes) holes.visible = !!list; if (!list) return;
+    // dark in the middle, broken edge, and the ring of paint people put round a pothole
+    holes = fresh(holes, list.length, (n) => many(rings([[0, 0, [0.012, 0.010, 0.010]], [0.6, 0, [0.02, 0.016, 0.014]], [0.72, 0, [0.12, 0.09, 0.07]], [0.86, 0, [0.16, 0.12, 0.09]], [0.88, 0, [1.35, 0.85, 0.08]], [1.05, 0, [1.35, 0.85, 0.08]]], 14), paint({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 }), n));
+    holes.visible = true; if (holes.userData.key === list) return; holes.userData.key = list;
+    list.forEach((h, i) => { onTrack(h.s, h.x, 0.07, o); holes.setMatrixAt(i, M.makeBasis(left.copy(o.r).negate(), o.u, o.t).setPosition(o.p)); });
+    holes.instanceMatrix.needsUpdate = true;
+  }
+
+  /* A bowl of bakso on the tail of the player's kart; the soup in it sinks as it spills. */
+  function drawBowl(c, r) {
+    const on = r?.soup !== undefined; if (bowl) bowl.visible = on; if (!on) return;
+    if (!bowl) {
+      bowl = new THREE.Group(); const china = [0.72, 0.70, 0.66], band = [0.62, 0.10, 0.08];
+      const cup = new THREE.Mesh(rings([[0.08, 0, china], [0.10, 0.02, china], [0.17, 0.08, china], [0.205, 0.14, band], [0.215, 0.17, china], [0.20, 0.17, china], [0.15, 0.07, china], [0, 0.03, china]]), paint());
+      const soup = new THREE.Mesh(rings([[0, 0, [0.50, 0.27, 0.08]], [0.19, 0, [0.42, 0.21, 0.05]]]), paint()), ball = new THREE.SphereGeometry(0.052, 10, 8), meat = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.30, 0.17, 0.10) });
+      soup.name = 'kuah'; bowl.add(cup, soup);
+      for (const [x, z] of [[0.07, 0.03], [-0.07, 0.04], [0.0, -0.08]]) { const b = new THREE.Mesh(ball, meat); b.position.set(x, 0.012, z); soup.add(b); }
+      bowl.position.set(0, 0.82, -0.66); bowl.scale.setScalar(1.25); bowl.traverse((m) => { m.frustumCulled = false; }); bowl.userData.soup = r.soup;
+    }
+    bowl.visible = true; if (bowl.parent !== c.r.group) c.r.group.add(bowl);
+    const full = clamp(r.soup / 100), soup = bowl.getObjectByName('kuah'); soup.position.y = lerp(0.06, 0.155, full); soup.scale.set(lerp(0.7, 1, full), 1, lerp(0.7, 1, full));
+    if (bowl.userData.soup - r.soup > 2.5) for (let k = 0; k < 14; k++) { v.set((rnd() - 0.5) * 0.6, 1.5, -1).applyQuaternion(c.r.group.quaternion).add(c.r.group.position); spray.emit(v, v2.copy(c.f.t).multiplyScalar(r.v * 0.6).addScaledVector(c.f.r, (rnd() - 0.5) * 5).addScaledVector(c.f.u, 2 + rnd() * 3), 0.25 + rnd() * 0.25, [0.55, 0.33, 0.12], 0.35 + rnd() * 0.3); }
+    bowl.userData.soup = r.soup;
+  }
+
+  /* The lava: a sheet over the road and its verges, rolling over itself at the front. */
+  const COLS = 17, WIDE = 12, ROWS = [[1.4, 0], [0.5, 0.8], [-0.5, 1.8], [-1.8, 2.5], [-3.4, 2.4], [-5.5, 1.9], [-8, 1.6], [-12, 1.4], [-17, 1.3], [-23, 1.2], [-31, 1.0], [-42, 0.8], [-56, 0.5]];
+  function drawLava(race, r, t, dt, amount) {
+    if (lava) lava.visible = !!race.lava; if (!race.lava) return;
+    if (!lava) {
+      const n = COLS * ROWS.length, ix = [], g = new THREE.BufferGeometry();
+      for (let j = 0; j < ROWS.length - 1; j++) for (let i = 0; i < COLS - 1; i++) { const a = j * COLS + i, b = a + COLS; ix.push(a, a + 1, b, a + 1, b + 1, b); }
+      for (const k of ['position', 'color']) { const a = new THREE.BufferAttribute(new Float32Array(n * 3), 3); a.setUsage(THREE.DynamicDrawUsage); g.setAttribute(k, a); }
+      g.setIndex(ix); lava = new THREE.Mesh(g, paint({ fog: false })); lava.frustumCulled = false; scene.add(lava);
+    }
+    lava.visible = true;
+    const P = lava.geometry.attributes.position, C = lava.geometry.attributes.color, s = race.lava.s;
+    ROWS.forEach(([back, tall], j) => {
+      for (let i = 0; i < COLS; i++) {
+        const x = (i / (COLS - 1) * 2 - 1) * WIDE, k = j * COLS + i, tongue = noise(x * 0.35 + 7, t * 0.5) * 2.2 * (j < 5 ? 1 : 0);
+        onTrack(s + back + tongue, x, 0, o);
+        const verge = Math.abs(x) - 6.2; if (verge > 0) o.p.y = lerp(o.p.y, clamp(height(o.p.x, o.p.z), o.p.y - 2, o.p.y + 6), smooth(0, 1.6, verge));
+        const roll = 1 + noise(x * 0.5, back * 0.35 + t * 1.6) * 0.7;
+        P.setXYZ(k, o.p.x, o.p.y - 0.1 + tall * roll + (j ? 0.1 : 0), o.p.z);
+        // yellow where it breaks at the front, dark crust floating on orange behind
+        const hot = clamp(noise(x * 0.45 + 3, back * 0.4 - t * 0.9) * 1.6 + 0.55), lip = j < 3 ? 1 - j * 0.3 : 0;
+        C.setXYZ(k, lerp(0.16, 1.7, hot) + lip * 0.7, lerp(0.025, 0.42, hot) + lip * 0.5, lerp(0.015, 0.04, hot) + lip * 0.08);
+      }
+    });
+    P.needsUpdate = C.needsUpdate = true;
+    // embers fly ahead of it, so it can be felt before it can be seen
+    const gap = r.s - s; if (dt <= 0 || gap > 45) return;
+    lava.userData.due = (lava.userData.due || 0) + dt * 110 * amount * (1 - smooth(6, 45, gap) * 0.8);
+    while (lava.userData.due > 1) { lava.userData.due--; onTrack(s + rnd() * 2, (rnd() * 2 - 1) * 9, 0.8 + rnd() * 2, o); sparks.emit(o.p, v2.copy(o.t).multiplyScalar(Math.max(8, r.v) * (0.9 + rnd() * 0.7)).addScaledVector(o.r, (rnd() - 0.5) * 6).addScaledVector(o.u, 3 + rnd() * 5), 0.07 + rnd() * 0.08, rnd() > 0.4 ? [1, 0.38, 0.04] : [1, 0.75, 0.2], 0.7 + rnd() * 0.7); }
+  }
+
+  function drawMark(race, field, t) {
+    const T = race.thief; if (mark) mark.visible = false; if (!T || race.over) return;
+    if (!mark) { mark = new THREE.Mesh(new THREE.ConeGeometry(0.42, 0.8, 4).rotateX(Math.PI), new THREE.MeshBasicMaterial({ color: new THREE.Color(2.4, 0.22, 0.12), fog: false })); mark.frustumCulled = false; scene.add(mark); }
+    const c = field[T.index]; if (!c) return;
+    mark.visible = true; mark.position.copy(c.r.group.position); mark.position.y += 3.3 + Math.sin(t * 5) * 0.18; mark.rotation.y = t * 2.5; mark.scale.setScalar(T.rest > 0 ? 0.6 : 1);
+  }
+
+  /** c = the player's kart as drawn, amount = how many particles this look may use */
+  return (race, field, c, t, dt, amount) => { drawCoins(race, t); drawHoles(race); drawBowl(c, c.sim); drawLava(race, c.sim, t, dt, amount); drawMark(race, field, t); };
 }
 
 export async function createWorld(renderer, q = 'high', track, progress = () => {}) {
@@ -92,6 +198,7 @@ export async function createWorld(renderer, q = 'high', track, progress = () => 
     return f;
   }
   const spray = new Puffs(900, false), sparks = new Puffs(320, true); scene.add(spray.mesh, sparks.mesh);
+  const drawMode = modeKit(scene, onTrack, height, spray, sparks);
   const beam = new THREE.SpotLight(new THREE.Color(...S.beam.color), S.beam.power, 42, 0.56, 1, 1.7); scene.add(beam, beam.target);
   const fill = new THREE.AmbientLight(new THREE.Color(...S.fill.color), 0); scene.add(fill);
   const rnd = rng(77), tmp = V(), v2 = V(), M = new THREE.Matrix4(), yawQ = new THREE.Quaternion();
@@ -102,9 +209,9 @@ export async function createWorld(renderer, q = 'high', track, progress = () => 
     field.forEach((c) => scene.remove(c.r.group)); field = [];
     const humans = [].concat(players), main = humans[0];
     for (let i = 0; i < list.length; i++) {
-      const { id, kart } = list[i], full = !!Q.full && humans.length === 1 && i === main, key = `${id}|${kart}|${full}`;
+      const { id, kart, look } = list[i], full = !!Q.full && humans.length === 1 && i === main, key = `${id}|${kart}|${full}` + (look ? '|' + JSON.stringify(look) : '');
       note(0.62 + (0.34 * i) / list.length, 'Memanggil para pembalap'); await wait();
-      let r = cache.get(key); if (!r) { r = prepareRacer(await makeRacer(i, { id, kart, full, snow: S.racer.snow })); r.aura = aura(); r.group.add(r.aura); cache.set(key, r); }
+      let r = cache.get(key); if (!r) { r = prepareRacer(await makeRacer(i, { id, kart, look, full, snow: S.racer.snow })); r.aura = aura(); r.group.add(r.aura); cache.set(key, r); }
       lookRacer(r, !!L.lite); scene.add(r.group); field.push({ r, f: {}, k: 0, em: 0, sp: 0, eye: V(), lastYaw: 0 });
     }
     rigs = humans.map((i, n) => ({ i, cam: n ? cam.clone() : cam, rect: null, yaw: 0, fresh: true, fade: 0, shake: 0, off: V(), tar: V() }));
@@ -133,7 +240,7 @@ export async function createWorld(renderer, q = 'high', track, progress = () => 
     let target = null; for (const o of field) if (o !== c && o.sim && Math.abs(o.sim.s - r.s) < 9 && Math.sin(time * 0.7 + r.index) > 0.55) target = o.r.group.position;
     if (target) look.copy(target).y += 1.2; else look.copy(place(view, 13, x * 0.4, 1.3, o1).p);
     c.eye.lerp(look, c.eye.lengthSq() ? Math.min(1, dt * 9) : 1); if (c.eye.distanceTo(f.p) > 40) c.eye.copy(look);
-    if (r.finished !== null && !c.cheered) { c.cheered = true; c.r.driver.cheer(); }
+    if ((r.finished !== null || (race.over?.win && !r.bot)) && !c.cheered) { c.cheered = true; c.r.driver.cheer(); }
     if (race.time < 0) c.cheered = false;
     c.r.update(dt, { k: c.k, drift: r.drift ? r.drift * 0.45 : 0, speed: r.v, t: time + r.index * 7, boost: Math.min(1, r.boost), lookAt: c.eye });
     if (!c.r.group.visible || dt <= 0) return;
@@ -160,7 +267,8 @@ export async function createWorld(renderer, q = 'high', track, progress = () => 
     let back = 5.8, high = 2.85, turn = 0, aimAhead = 6.5;
     if (race.time < 0) { // swing round from the front during the countdown
       const t = smooth(0, 1, clamp((race.time + 3) / 2.7)); turn = (1 - t) * 2.7; back = lerp(6.4, back, t); high = lerp(1.4, high, t); aimAhead = lerp(0, aimAhead, t);
-    } else if (r.finished !== null) { turn = Math.min(2.4, (race.time - r.finished) * 0.7); back = 6.6; aimAhead = 1; }
+    } else if ((r.finished ?? race.over?.time) != null) { turn = Math.min(2.4, (race.time - (r.finished ?? race.over.time)) * 0.7); back = 6.6; aimAhead = 1; }
+    else if (race.lava) { const near = 1 - smooth(9, 30, r.s - race.lava.s); back += near * 7.5; high += near * 3.2; } // step back as the lava closes in, until it shows
     off.copy(fwd).multiplyScalar(-back).applyAxisAngle(f.u, turn).addScaledVector(f.u, high);
     g.off.lerp(off, g.fresh ? 1 : 1 - Math.exp(-dt * 12)); g.tar.lerp(look.copy(fwd).multiplyScalar(aimAhead).addScaledVector(f.u, 1.15), g.fresh ? 1 : 1 - Math.exp(-dt * 10)); g.fresh = false;
     lens.position.copy(p).add(g.off); lens.position.y = Math.max(lens.position.y, height(lens.position.x, lens.position.z) + 0.8);
@@ -221,6 +329,7 @@ export async function createWorld(renderer, q = 'high', track, progress = () => 
       field.forEach((c, i) => { c.sim = race.racers[i]; });
       field.forEach((c, i) => pose(c, view[i], dt, race));
       items.update(race, time);
+      if (rigs[0]) drawMode(race, field, field[rigs[0].i], time, dt, L.spray);
       if (dt) { for (const q2 of items.positions()) spray.emit(q2, v2.set((rnd() - 0.5) * 2, rnd(), (rnd() - 0.5) * 2), 0.6, [0.45, 0.6, 0.85], 0.4); for (const g of rigs) camera(g, race, view, dt); }
       spray.flush(); sparks.flush();
       const first = rigs[0], hero = field[first.i].r.group, hp = hero.position, lens = first.cam;
