@@ -4,6 +4,7 @@
 import beku from './beku/track.js';
 import teluk from './teluk/track.js';
 import merapi from './merapi/track.js';
+import sawah from './sawah/track.js';
 
-export const TRACKS = [beku, teluk, merapi];
+export const TRACKS = [beku, teluk, merapi, sawah];
 export const trackById = (id) => TRACKS.find((t) => t.id === id) || TRACKS[0];
