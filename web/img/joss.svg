@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+<!-- Gasspol's own picture for the Extrajoss item: a fizzing glass and a bolt. -->
+<path d="M14 14H46L42 56Q41.6 60 37 60H23Q18.400000000000002 60 18 56Z" fill="#dff1ff" fill-opacity=".22" stroke="#eaf6ff" stroke-width="3" stroke-linejoin="round"/>
+<path d="M16.6 27Q23 23 30 27T43.6 27L41 55Q40.8 57 38 57H22Q19.2 57 19 55Z" fill="#ffc531"/>
+<g fill="#fff3b0"><circle cx="24" cy="35" r="2.6"/><circle cx="35" cy="46" r="2"/><circle cx="26" cy="50" r="1.6"/><circle cx="36" cy="33" r="1.5"/><circle cx="22" cy="8" r="2.4"/><circle cx="14" cy="5" r="1.6"/></g>
+<path d="M45 2L27 34H37L31 58L54 24H43L53 2Z" fill="#ff5a36" stroke="#fff" stroke-width="3" stroke-linejoin="round"/>
+</svg>

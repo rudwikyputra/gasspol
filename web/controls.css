@@ -18,6 +18,7 @@ body.turned #app{transform-origin:0 0;transform:translate(var(--vw),0) rotate(90
 #t-turbo{right:103px;bottom:94px;width:68px;height:68px;font-size:14px}
 #t-item{right:18px;bottom:122px;width:68px;height:68px;font-size:11px;line-height:1.05;text-align:center}
 #t-item b{font:400 24px/1 "Lilita One",sans-serif;min-height:24px}
+#t-item[data-kind=joss]{border-color:#ffd23f;box-shadow:0 0 20px #ffd23fb0}#t-item[data-kind=joss] b{width:30px;height:30px;background:url(img/joss.svg) center/contain no-repeat}
 #t-item[data-kind=turbo]{border-color:#ffb45e;box-shadow:0 0 16px #ffb45e99}#t-item[data-kind=bola]{border-color:#bfe6ff;box-shadow:0 0 16px #bfe6ff99}#t-item[data-kind=ranjau]{border-color:#ff6b9a;box-shadow:0 0 16px #ff6b9a99}
 #t-brake{right:204px;bottom:6px;width:56px;height:56px;font-size:13px}
 @container (max-width:680px){#right{transform:scale(.86);transform-origin:right bottom}#stick{left:calc(var(--sl) + 70px)}}
