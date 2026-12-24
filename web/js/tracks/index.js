@@ -2,6 +2,7 @@
 // no DOM) and scenery.js (see docs/lintasan.md), then add it to this list. Menu, minimap and
 // multiplayer read from here.
 import beku from './beku/track.js';
+import merapi from './merapi/track.js';
 
-export const TRACKS = [beku];
+export const TRACKS = [beku, merapi];
 export const trackById = (id) => TRACKS.find((t) => t.id === id) || TRACKS[0];
