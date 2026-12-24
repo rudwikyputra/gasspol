@@ -16,12 +16,16 @@ body.turned #app.form{transform:none;width:100%;height:100%}
 h1,.lilita{font-family:"Lilita One","Arial Black",sans-serif;font-weight:400}
 button{font:800 15px/1 Nunito,system-ui,sans-serif;color:var(--ice);background:#dff1ff14;border:1px solid var(--line);border-radius:13px;min-height:44px;padding:0 14px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px}
 button[aria-pressed=true]{background:var(--ice);color:var(--night);border-color:var(--ice)}
-button i{width:14px;height:14px;border-radius:50%;flex:none}
+.cards{display:grid;gap:8px}
+#drivers{grid-template-columns:repeat(3,1fr)}#karts{grid-template-columns:repeat(4,1fr)}
+.cards button{display:grid;gap:4px;align-content:start;justify-items:center;padding:4px 4px 6px;border-width:3px;font-size:13px;line-height:1.15}
+.cards img{display:block;width:100%;height:auto;aspect-ratio:1;border-radius:9px}
+.cards button[aria-pressed=true]{border-color:var(--lamp)}
+@media (orientation:landscape){#join{max-width:760px;gap:8px}#join h1{display:none}#join input{min-height:40px}#drivers{grid-template-columns:repeat(6,1fr)}#karts{grid-template-columns:repeat(4,minmax(0,92px));justify-content:center}.cards button{font-size:12px}#go{min-height:44px}#status:empty{display:none}}
 input{font:800 17px Nunito,system-ui,sans-serif;color:var(--night);background:var(--ice);border:0;border-radius:13px;min-height:48px;padding:0 14px;width:100%;text-align:center}
 #code{text-transform:uppercase;letter-spacing:.3em;font-size:22px}
 #join{position:absolute;inset:0;overflow:auto;padding:var(--st) var(--sr) var(--sb) var(--sl);display:grid;gap:12px;align-content:safe center;justify-items:stretch;max-width:520px;margin:0 auto}
 #join h1{margin:0;font-size:40px;text-align:center;line-height:1}
-.chips{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
 #go{background:var(--lamp);color:#1d1030;border-color:var(--lamp);font:400 24px/1 "Lilita One","Arial Black",sans-serif;min-height:56px}
 input:disabled{opacity:.7}
 #status{margin:0;text-align:center;min-height:1.4em}
@@ -40,8 +44,8 @@ input:disabled{opacity:.7}
     <h1>Gasspol</h1>
     <div id="codebox"><input id="code" maxlength="4" placeholder="KODE" aria-label="Kode ruangan" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false"></div>
     <input id="myname" maxlength="14" placeholder="Namamu" aria-label="Namamu" autocomplete="off">
-    <div class="chips" id="drivers" role="group" aria-label="Pilih pembalap"></div>
-    <div class="chips" id="karts" role="group" aria-label="Pilih kart"></div>
+    <div class="cards" id="drivers" role="group" aria-label="Pilih pembalap"></div>
+    <div class="cards" id="karts" role="group" aria-label="Pilih kart"></div>
     <button id="go">Gabung</button>
     <p id="status" role="status"></p>
   </main>
