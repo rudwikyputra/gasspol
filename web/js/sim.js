@@ -27,10 +27,10 @@ function seeded(seed) {
 }
 
 /**
- * track: { len, start, sample(s) -> {k, line}, pads: [{s, x, len, half}], boxes: [{s, x}] }
+ * track: { len, start, laps?, sample(s) -> {k, line}, pads: [{s, x, len, half}], boxes: [{s, x}] }
  * entries: [{ id, kart, bot }]  (grid order: first entry starts in front)
  */
-export function createRace(track, entries, { difficulty = 'normal', laps = LAPS, seed = 1 } = {}) {
+export function createRace(track, entries, { difficulty = 'normal', laps = track.laps || LAPS, seed = 1 } = {}) {
   const rnd = seeded(seed);
   const racers = entries.map((e, i) => ({
     index: i, id: e.id, kart: e.kart, bot: !!e.bot, stats: KART_STATS[e.kart],

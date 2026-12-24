@@ -1,0 +1,20 @@
+// Teluk Layang, the afternoon lap around a small island: the road and the rules. No DOM and no drawing.
+import { makePath } from '../../path.js';
+
+const P = [[-52, 2.3, 62], [-16, 2.3, 70], [24, 2.3, 68], [56, 3.0, 52], [74, 5.6, 22], [70, 9.6, -12], [45, 12.6, -28], [31, 13, -52], [4, 11.2, -70], [-28, 7.8, -65], [-42, 5.4, -42], [-62, 4.1, -28], [-85, 3.4, -6], [-80, 2.5, 32]];
+export const path = makePath(P);
+export const HALF = 6.1; // half the road; karts may go 5.8 to each side
+export const LAGOON = { x: -72, z: -18, r: 25 };
+export const START = 1.2; // the gate
+const L = path.LEN;
+// the lap is shorter than Puncak Beku's, so there is one more of them
+export const rules = { ...path.rules({ start: START, pads: [[44, 2.4], [L * 0.30, -2.2], [L * 0.47, 2.2], [L * 0.69, -2]], boxes: [95, L * 0.42, L * 0.78] }), laps: 4 };
+
+export default {
+  id: 'teluk',
+  name: 'Teluk Layang',
+  rules,
+  F: path.F,
+  items: { bola: ['Kelapa', '●'], ranjau: ['Bulu babi', '✱'] },
+  scenery: () => import('./scenery.js'),
+};
