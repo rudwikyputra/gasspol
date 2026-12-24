@@ -2,12 +2,13 @@
 import * as THREE from 'three';
 import { Stage, DRIVERS, KARTS } from '../kart/stage.js';
 import { unpack, canUnpack } from '../kart/baked.js';
-import { createRace, stepRace, results, progress, STEP, DRIFT, KART_STATS } from './sim.js';
+import { createRace, stepRace, results, progress, STEP, LAPS, DRIFT, KART_STATS } from './sim.js';
 import { TRACKS, trackById } from './tracks/index.js';
 import * as audio from './audio.js';
 import { songFor } from './songs.js';
 import { touchPads, keepLandscape, goLandscape, local } from './controls.js';
 import { available } from './net.js';
+import { ITEM_NAMES } from './roster.js';
 import { createHost, createGuest } from './party.js';
 import qrcode from '../lib/qrcode.js';
 
@@ -19,7 +20,7 @@ const ABOUT = {
 };
 const COLOR = Object.fromEntries(DRIVERS.map((d) => [d.id, d.color]));
 let ITEM = {}, track = null; // the chosen track, and what its items are called
-function useTrack(id) { track = trackById(id); ITEM = { turbo: ['Turbo', '»'], ...track.items }; $('race').setAttribute('aria-label', 'Balapan kart di ' + track.name); }
+function useTrack(id) { track = trackById(id); ITEM = { turbo: ['Turbo', '»'], joss: ITEM_NAMES.joss, ...track.items }; $('race').setAttribute('aria-label', 'Balapan kart di ' + track.name); }
 
 /* ---------- saved choices ---------- */
 const store = {
@@ -94,6 +95,7 @@ function showPick() {
   for (const b of document.querySelectorAll('[data-diff]')) b.setAttribute('aria-pressed', b.dataset.diff === state.diff);
   for (const b of document.querySelectorAll('[data-gfx]')) b.setAttribute('aria-pressed', b.dataset.gfx === state.gfx);
   for (const b of document.querySelectorAll('[data-track]')) b.setAttribute('aria-pressed', b.dataset.track === state.track);
+  $('trackpic').src = `img/track/${state.track}.webp`; $('trackname').textContent = trackById(state.track).name;
 }
 function choose(key, v) {
   if (guest()) return;
@@ -166,9 +168,12 @@ async function startRace() {
   $('load').hidden = true; screen = 'race'; last = performance.now(); $('race').focus(); run(raceLoop);
 }
 
+/* What the picture needs of a racer; kept from step to step so frames can fall between two of them. */
+const spot = (r) => ({ s: r.s, x: r.x, psi: r.psi, yaw: r.yaw, cut: r.cut, cd: r.cd });
+
 function newRace() {
   race = createRace(track.rules, field, { difficulty: diffNow, seed: seedNow });
-  prev = race.racers.map((r) => ({ s: r.s, x: r.x, psi: r.psi, yaw: r.yaw })); view = prev.map((p) => ({ ...p })); slip = prev.map(() => ({ s: 0, x: 0, psi: 0 }));
+  prev = race.racers.map(spot); view = prev.map((p) => ({ ...p })); slip = prev.map(() => ({ s: 0, x: 0, psi: 0 }));
   acc = 0; paused = false; endAt = null; lapStart = 0; lapNow = 1; bestLap = store.get(lapKey(), null); shownResult = false; noteT = 0;
   Object.assign(ring, { sum: 0, n: 0, rest: 3, good: 0 }); release(); audio.song(null); cue.place = 0; cue.ready = false;
   $('note').textContent = ''; $('result').hidden = $('pause').hidden = true; setItem(null); world.reset();
@@ -245,6 +250,9 @@ function setItem(kind) { const b = $('item'); b.dataset.kind = kind || ''; $('it
 function react(e) {
   if (e.type === 'count') { note(String(e.n), 0.9, true); audio.sfx.count(); return; }
   if (e.type === 'go') { note('GAS!', 1, true); audio.sfx.go(); return; }
+  // things that happen to someone else but are yours to hear about
+  if (e.type === 'hit' && views.includes(e.from)) { audio.sfx.tag(); if (split()) tell(e.from, `Kena ${who(e.r)}!`); else if (e.from === me) note(`${who(e.r)} kena!`, 0.9); }
+  if (e.type === 'knock' && !views.includes(e.r) && views.includes(e.other)) audio.sfx.knock();
   if (!views.includes(e.r)) { if (e.type === 'finish' && race.racers[me].finished === null) note(who(e.r) + ' sudah finis'); return; }
   const say = (text, big) => { if (split()) tell(e.r, text); else note(text, big ? 3 : 0.9, big); };
   if (e.type === 'start') { say('Start mantap!'); audio.sfx.boost(2); }
@@ -254,7 +262,11 @@ function react(e) {
   else if (e.type === 'pickup') { if (!split()) setItem(e.item); audio.sfx.pickup(); }
   else if (e.type === 'throw') audio.sfx.throw();
   else if (e.type === 'drop') audio.sfx.drop();
-  else if (e.type === 'hit') { say(`Kena ${ITEM[e.by][0].toLowerCase()}!`); audio.sfx.hit(); world.bump(1, e.r); }
+  else if (e.type === 'hit') { say(e.by === 'joss' ? 'Ketabrak Extrajoss!' : `Kena ${ITEM[e.by][0].toLowerCase()}!`); audio.sfx.hit(); world.bump(1, e.r); }
+  else if (e.type === 'joss') { say('EXTRAJOSS!', true); audio.sfx.joss(); }
+  else if (e.type === 'smash') { audio.sfx.smash(); world.bump(0.4, e.r); }
+  else if (e.type === 'knock') { audio.sfx.knock(); world.bump(0.35, e.r); }
+  else if (e.type === 'shortcut') { say('Jalan pintas!'); audio.sfx.shortcut(); }
   else if (e.type === 'bump') { audio.sfx.bump(); world.bump(Math.min(0.8, e.force), e.r); }
   else if (e.type === 'finish') { say('FINIS!', true); if (race.racers[e.r].place <= 3) audio.sfx.win(); else audio.sfx.finish(); if (e.r === me && !split()) release(); }
 }
@@ -290,12 +302,15 @@ function drawMapBase() {
   mapXY = (x, z) => [S / 2 + (x - (x0 + x1) / 2) * k, S / 2 + (z - (z0 + z1) / 2) * k];
   mapBase.width = mapBase.height = $('map').width = $('map').height = S; const c = mapBase.getContext('2d'); c.lineJoin = c.lineCap = 'round';
   c.beginPath(); F.forEach((f, i) => { const [x, y] = mapXY(f.p.x, f.p.z); if (i) c.lineTo(x, y); else c.moveTo(x, y); }); c.closePath(); c.strokeStyle = '#041028d0'; c.lineWidth = 17; c.stroke(); c.strokeStyle = '#cfe8ff'; c.lineWidth = 8; c.stroke();
+  c.setLineDash([2, 9]); c.strokeStyle = '#ffd23f'; c.lineWidth = 5; // shortcuts
+  for (const cut of track.rules.cuts) { c.beginPath(); cut.F.forEach((f, i) => { const [x, y] = mapXY(f.p.x, f.p.z); if (i) c.lineTo(x, y); else c.moveTo(x, y); }); c.stroke(); }
+  c.setLineDash([]);
   const a = F[Math.round((track.rules.start / track.rules.len) * F.length) % F.length], [sx, sy] = mapXY(a.p.x, a.p.z); c.fillStyle = '#ffb45e'; c.fillRect(sx - 3, sy - 11, 6, 22);
 }
 function drawMap() {
   mapCtx.clearRect(0, 0, 240, 240); mapCtx.drawImage(mapBase, 0, 0);
   for (const r of [...race.racers].sort((a, b) => (views.includes(a.index) ? 1 : 0) - (views.includes(b.index) ? 1 : 0))) {
-    const F = track.F, len = track.rules.len, f = F[Math.floor((((r.s % len) + len) % len) / len * F.length) % F.length], [x, y] = mapXY(f.p.x + f.r.x * r.x, f.p.z + f.r.z * r.x), mine = views.includes(r.index);
+    const F = track.F, len = track.rules.len, on = r.cut === null ? null : track.rules.cuts[r.cut].onTrack(r.cd, r.x, 0, {}), f = on || F[Math.floor((((r.s % len) + len) % len) / len * F.length) % F.length], side = on ? 0 : r.x, [x, y] = mapXY(f.p.x + f.r.x * side, f.p.z + f.r.z * side), mine = views.includes(r.index);
     mapCtx.beginPath(); mapCtx.arc(x, y, mine ? 10 : 7, 0, 7); mapCtx.fillStyle = COLOR[r.id]; mapCtx.fill(); mapCtx.lineWidth = mine ? 4 : 2; mapCtx.strokeStyle = mine ? '#fff' : '#041028'; mapCtx.stroke();
   }
 }
@@ -359,13 +374,13 @@ function advance(dt) {
     const shown = view.map((v) => ({ ...v })), events = party.sync(race);
     if (events) {
       // the screen's word moved things a little; ease the picture there instead of jumping
-      race.racers.forEach((r, i) => { const s = slip[i], p = prev[i], a = acc / STEP; p.s = r.s - r.v * STEP; p.x = r.x; p.psi = r.psi; p.yaw = r.yaw; s.s = shown[i].s - (p.s + (r.s - p.s) * a); s.x = shown[i].x - r.x; s.psi = shown[i].psi - r.psi; if (Math.abs(s.s) > 8) s.s = s.x = s.psi = 0; });
+      race.racers.forEach((r, i) => { const s = slip[i], p = prev[i], a = acc / STEP, hop = shown[i].cut !== r.cut; p.s = r.s - r.v * STEP; p.x = r.x; p.psi = r.psi; p.yaw = r.yaw; p.cut = r.cut; p.cd = r.cd - (r.cut === null ? 0 : r.v * STEP); s.s = shown[i].s - (p.s + (r.s - p.s) * a); s.x = hop ? 0 : shown[i].x - r.x; s.psi = hop ? 0 : shown[i].psi - r.psi; if (Math.abs(s.s) > 8) s.s = s.x = s.psi = 0; });
       for (const e of events) react(e); lapWatch();
     }
   }
   acc += dt;
   while (acc >= STEP) {
-    race.racers.forEach((r, i) => { const p = prev[i]; p.s = r.s; p.x = r.x; p.psi = r.psi; p.yaw = r.yaw; });
+    race.racers.forEach((r, i) => Object.assign(prev[i], spot(r)));
     let inputs = {};
     if (guest()) inputs = party.input(readInput(STEP));
     else {
@@ -380,7 +395,13 @@ function advance(dt) {
     acc -= STEP;
   }
   const a = acc / STEP, fade = Math.exp(-dt * 10);
-  race.racers.forEach((r, i) => { const p = prev[i], v = view[i], s = slip[i]; s.s *= fade; s.x *= fade; s.psi *= fade; v.s = p.s + (r.s - p.s) * a + s.s; v.x = p.x + (r.x - p.x) * a + s.x; v.psi = p.psi + (r.psi - p.psi) * a + s.psi; v.yaw = p.yaw + Math.atan2(Math.sin(r.yaw - p.yaw), Math.cos(r.yaw - p.yaw)) * a; });
+  race.racers.forEach((r, i) => {
+    const p = prev[i], v = view[i], s = slip[i], hop = p.cut !== r.cut; // onto or off a shortcut: x and psi mean something else, so no blending
+    s.s *= fade; s.x *= fade; s.psi *= fade; if (hop) s.x = s.psi = 0;
+    v.cut = r.cut; v.cd = hop ? r.cd : p.cd + (r.cd - p.cd) * a;
+    v.s = (hop ? r.s : p.s + (r.s - p.s) * a) + s.s; v.x = (hop ? r.x : p.x + (r.x - p.x) * a) + s.x; v.psi = (hop ? r.psi : p.psi + (r.psi - p.psi) * a) + s.psi;
+    v.yaw = p.yaw + Math.atan2(Math.sin(r.yaw - p.yaw), Math.cos(r.yaw - p.yaw)) * a;
+  });
 }
 function raceLoop(now) {
   if (screen !== 'race') return;
@@ -390,7 +411,7 @@ function raceLoop(now) {
   if (paused) { audio.motor(0, false, false, false); world.step(race, view, 0); world.draw(); return; }
   const dt = Math.min(raw, 0.1);
   advance(dt); world.step(race, view, dt); world.draw();
-  const r = race.racers[me]; audio.motor(r.v, !!r.drift, r.boost > 0, true);
+  const r = race.racers[me]; audio.motor(r.v, !!r.drift, r.boost > 0 || r.joss > 0, true, r.cut === null && Math.abs(r.x) > 6.2);
   soundtrack(r);
   hud(dt); watchFrames(raw);
   fpsSum += raw; if (++fpsN >= 30) { $('fps').textContent = state.fps ? Math.round(fpsN / fpsSum) + ' fps' : ''; fpsSum = fpsN = 0; }
@@ -403,7 +424,7 @@ const cue = { place: 0, ready: false, at: 0 };
 function soundtrack(r) {
   if (shownResult) return;
   audio.song(race.time >= 0 ? songFor(track.id) : null);
-  audio.tempo(views.some((i) => race.racers[i].lap >= race.laps) ? 1.09 : 1);
+  audio.tempo((views.some((i) => race.racers[i].lap >= race.laps) ? 1.09 : 1) * (views.some((i) => race.racers[i].joss > 0) ? 1.18 : 1));
   if (split()) return;
   const ready = !!r.drift && !r.missed && r.chain < DRIFT.chain && r.charge >= DRIFT.zone;
   if (ready && !cue.ready) audio.sfx.ready();
@@ -419,8 +440,7 @@ function wake() {
 }
 for (const type of ['pointerdown', 'keydown']) addEventListener(type, wake, { capture: true });
 function showSound() {
-  for (const b of document.querySelectorAll('[data-mute]')) b.setAttribute('aria-pressed', state.sound);
-  $('o-sound').setAttribute('aria-pressed', state.sound); $('o-music').setAttribute('aria-pressed', state.music);
+  for (const b of document.querySelectorAll('[data-set]')) b.setAttribute('aria-pressed', state[b.dataset.set]);
 }
 
 /* ---------- playing together ---------- */
@@ -442,7 +462,7 @@ function showLobby() {
   if (!party || party.role !== 'host') return;
   for (const b of document.querySelectorAll('[data-mode]')) b.setAttribute('aria-pressed', b.dataset.mode === party.mode);
   const link = inviteLink(); $('code').textContent = party.code; $('link').textContent = link;
-  $('where').textContent = trackById(state.track).name;
+  $('where').textContent = trackById(state.track).name; $('wherepic').src = `img/track/${state.track}.webp`;
   $('route').textContent = 'Jalur: ' + { server: 'server di laptop ini', relay: 'Cloudflare', p2p: 'langsung antar perangkat' }[party.route];
   if (link !== drawn) { drawn = link; const q = qrcode(0, 'M'); q.addData(link); q.make(); const n = q.getModuleCount(), k = 6, c = $('qr'), g = c.getContext('2d'); c.width = c.height = (n + 4) * k; g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.fillStyle = '#000'; for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (q.isDark(y, x)) g.fillRect((x + 2) * k, (y + 2) * k, k, k); }
   $('how').textContent = party.mode === 'stik' ? 'Scan pakai HP, HP-nya jadi stik. Balapannya tampil di layar ini (sampai 4 orang).' : 'Scan pakai HP atau buka link-nya, tiap orang main di perangkatnya sendiri. Layar ini ikut balapan.';
@@ -474,7 +494,7 @@ async function joinRoom() {
 
 /* ---------- menus ---------- */
 function showSettings() {
-  showSound(); $('o-fps').setAttribute('aria-pressed', state.fps);
+  showSound();
   for (const b of document.querySelectorAll('[data-gfx]')) b.setAttribute('aria-pressed', b.dataset.gfx === state.gfx);
 }
 function setGfx(v) {
@@ -488,12 +508,21 @@ function toGarage() {
   sizeGarage(); showPick(); last = performance.now(); run(garageLoop);
 }
 const tile = (k, x) => `<button type="button" data-${k}="${x.id}" aria-pressed="false"><img id="pic-${x.id}" src="img/pick/${x.id}.webp" alt="" width="320" height="320"><span>${x.name}</span></button>`;
-$('tracks').innerHTML = TRACKS.map((t) => `<button type="button" data-track="${t.id}" aria-pressed="false">${t.name}</button>`).join('');
+$('tracks').innerHTML = TRACKS.map((t) => `<button type="button" data-track="${t.id}" aria-pressed="false"><img src="img/track/${t.id}.webp" alt="" width="640" height="360"><b>${t.name}</b><small>${t.rules.laps || LAPS} lap</small></button>`).join('');
+/* the two sheets over the garage */
+const closeSheets = () => { $('menu').hidden = $('tracksheet').hidden = true; };
+function openSheet(id) { closeSheets(); showSound(); $(id).hidden = false; $(id).querySelector('[aria-pressed=true]')?.focus(); }
+for (const id of ['menu', 'tracksheet']) $(id).addEventListener('click', (e) => { if (e.target === $(id)) closeSheets(); });
+addEventListener('keydown', (e) => { if (e.code === 'Escape' && screen === 'garage') closeSheets(); });
 $('drivers').innerHTML = DRIVERS.map((d) => tile('driver', d)).join(''); $('karts').innerHTML = KARTS.map((k) => tile('kart', k)).join('');
 document.addEventListener('click', (e) => {
   const b = e.target.closest('button'); if (!b) return;
   if (!b.classList.contains('pad') && b.id !== 'item') audio.sfx.click();
   for (const k of ['driver', 'kart', 'diff', 'track']) if (b.dataset[k]) choose(k, b.dataset[k]);
+  if (b.dataset.track) closeSheets();
+  if (b.id === 'menubtn') openSheet('menu');
+  if (b.id === 'trackbtn') openSheet('tracksheet');
+  if ('close' in b.dataset) closeSheets();
   if (b.dataset.gfx) setGfx(b.dataset.gfx);
   if (b.id === 'go') { if (joining) joinRoom(); else if (hosting()) openLobby(); else startRace(); }
   if (b.id === 'again') startRace();
@@ -506,9 +535,10 @@ document.addEventListener('click', (e) => {
   if (b.id === 'resume') setPause(false);
   if (b.id === 'pausebtn') setPause(true);
   if (b.id === 'back' || b.id === 'back2') toGarage();
-  if (b.id === 'o-sound' || 'mute' in b.dataset) { state.sound = !state.sound; audio.setMuted(!state.sound); save(); showSound(); if ('mute' in b.dataset && screen === 'race') $('race').focus(); }
-  if (b.id === 'o-music') { state.music = !state.music; audio.setMusic(state.music); save(); showSound(); }
-  if (b.id === 'o-fps') { state.fps = !state.fps; save(); showSettings(); if (!state.fps) $('fps').textContent = ''; }
+  if (b.dataset.set) {
+    const key = b.dataset.set; state[key] = !state[key]; save(); showSound();
+    if (key === 'sound') audio.setMuted(!state.sound); else if (key === 'music') audio.setMusic(state.music); else if (!state.fps) $('fps').textContent = '';
+  }
 });
 // garage: drag to turn, wheel to move closer
 { let at = null; const c = $('garage');
@@ -525,7 +555,7 @@ addEventListener('touchstart', () => document.body.classList.add('touch'), { onc
 
 /* The preview page has no room server, so the button only shows when there is one. */
 async function offerParty() {
-  if (joining) { $('go').textContent = 'Gabung'; $('myname').hidden = false; $('myname').value = store.get('nama', ''); $('diffs').hidden = $('tracks').hidden = true; return; }
+  if (joining) { $('go').textContent = 'Gabung'; $('myname').hidden = false; $('myname').value = store.get('nama', ''); $('diffrow').hidden = $('trackbtn').hidden = true; return; }
   server = await available(); $('party').hidden = !server;
 }
 const hot = window.claude?.hot; hot?.snapshot?.(() => ({ ...state }));

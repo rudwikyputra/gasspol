@@ -24,18 +24,15 @@ export const rules = {
   walls: [[212, 484], [BRIDGE - 8, BRIDGE + 8]],
 };
 
-/* The two alleys. Each starts and ends on the middle of the main road; the ground along them is flat and empty. */
-const join = (s) => { const p = path.onTrack(s).p; return [+p.x.toFixed(1), 2, +p.z.toFixed(1)]; };
-export const shortcuts = [
-  { points: [join(96), [70, 2, 74], [76, 2, 54], [72, 2, 32], join(208)] },           // past the fountain
-  { points: [join(501), [-64, 2, 2], [-72, 2, 18], [-78, 2, 32], join(610)] },        // the kampung alley, over its own plank bridge
-];
-/* Flat distance from a spot to the nearest alley, for whoever puts things down. */
-export function alleyAt(x, z) {
-  let m = 1e9;
-  for (const { points } of shortcuts) for (let i = 0; i < points.length - 1; i++) {
-    const [ax, , az] = points[i], [bx, , bz] = points[i + 1], t = Math.min(1, Math.max(0, ((x - ax) * (bx - ax) + (z - az) * (bz - az)) / ((bx - ax) ** 2 + (bz - az) ** 2)));
-    m = Math.min(m, Math.hypot(x - ax - t * (bx - ax), z - az - t * (bz - az)));
-  }
-  return m;
+/* The two alleys (the engine draws them). Each leaves the road gently, passes its waypoints and joins the road again. */
+function alley(from, to, via) {
+  const a = path.onTrack(from), b = path.onTrack(to), lead = 9;
+  const ease = (p, t, towards) => p.clone().addScaledVector(t, lead).lerp(new p.constructor(towards[0], p.y, towards[1]), 0.3);
+  const out = ease(a.p, a.t, via[0]), back = ease(b.p, b.t.clone().negate(), via[via.length - 1]);
+  const xyz = (p) => [+p.x.toFixed(1), +p.y.toFixed(2), +p.z.toFixed(1)];
+  return [xyz(a.p), xyz(out), ...via.map(([x, z]) => [x, 2, z]), xyz(back), xyz(b.p)];
 }
+export const shortcuts = [
+  { points: alley(92, 208, [[72, 68], [78, 50]]), ground: true, color: 0x6a5560, trim: 0xf0b830 }, // past the fountain
+  { points: alley(498, 612, [[-68, 8], [-77, 28]]), ground: true, color: 0x6e5240, trim: 0xf0d9a0 }, // the kampung alley, over the canal
+];

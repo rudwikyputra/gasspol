@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Gasspol: stik</title>
+<link rel="icon" href="img/icon.svg" type="image/svg+xml">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@600;800&display=swap">
 <link rel="stylesheet" href="controls.css">
@@ -25,7 +26,7 @@ button[aria-pressed=true]{background:var(--ice);color:var(--night);border-color:
 input{font:800 17px Nunito,system-ui,sans-serif;color:var(--night);background:var(--ice);border:0;border-radius:13px;min-height:48px;padding:0 14px;width:100%;text-align:center}
 #code{text-transform:uppercase;letter-spacing:.3em;font-size:22px}
 #join{position:absolute;inset:0;overflow:auto;padding:var(--st) var(--sr) var(--sb) var(--sl);display:grid;gap:12px;align-content:safe center;justify-items:stretch;max-width:520px;margin:0 auto}
-#join h1{margin:0;font-size:40px;text-align:center;line-height:1}
+#join h1{margin:0;text-align:center;line-height:0}#join h1 img{width:min(300px,80%);height:auto}
 #go{background:var(--lamp);color:#1d1030;border-color:var(--lamp);font:400 24px/1 "Lilita One","Arial Black",sans-serif;min-height:56px}
 input:disabled{opacity:.7}
 #status{margin:0;text-align:center;min-height:1.4em}
@@ -41,7 +42,7 @@ input:disabled{opacity:.7}
 <body class="touch">
 <div id="app" class="form">
   <main id="join">
-    <h1>Gasspol</h1>
+    <h1><img src="img/logo.svg" alt="Gasspol" width="484" height="112"></h1>
     <div id="codebox"><input id="code" maxlength="4" placeholder="KODE" aria-label="Kode ruangan" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false"></div>
     <input id="myname" maxlength="14" placeholder="Namamu" aria-label="Namamu" autocomplete="off">
     <div class="cards" id="drivers" role="group" aria-label="Pilih pembalap"></div>

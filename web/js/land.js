@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { clamp, lerp, smooth, noise, fbm, ridge, dress, bakeGlow, addLamp, U, LAMPS } from './common.js';
-import { curve, N, LEN, HALF, LAKE, PEAK, F, onTrack, nearestS, TUNNEL, BRIDGE, START } from './curve.js';
+import { curve, N, LEN, HALF, LAKE, PEAK, F, onTrack, nearestS, TUNNEL, BRIDGE, START, rules } from './curve.js';
+import { nearCuts } from './path.js';
 export { curve, N, LEN, HALF, LAKE, PEAK, F, onTrack, nearestS, TUNNEL, BRIDGE, START };
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -27,6 +28,7 @@ export function height(x, z) {
     const l = Math.hypot(x - LAKE.x, (z - LAKE.z) * 1.12) + noise(x * 0.07, z * 0.07) * 5;
     h = lerp(LAKE.y - 1.6, h, smooth(LAKE.r - 6, LAKE.r + 9, l));
   }
+  const [cd, cy] = nearCuts(rules.cuts, x, z); if (cd < 12) h = lerp(cy - 1.7, h, smooth(5, 12, cd));
   const r = rav(x, z); if (r < 20) h = lerp(h - 25, h, smooth(4, 15, r));
   return h;
 }

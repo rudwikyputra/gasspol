@@ -1,12 +1,16 @@
 // The ground, the road, the flyover, the kerbs and the canal.
 import * as THREE from 'three';
 import { U } from '../../common.js';
-import { path, shortcuts, alleyAt, FOUNTAIN, MONUMENT, FLYOVER, CANAL_Z, CANAL_X, BRIDGE, START } from './path.js';
+import { path, rules, FOUNTAIN, MONUMENT, FLYOVER, CANAL_Z, CANAL_X, BRIDGE, START } from './path.js';
+import { nearCuts } from '../../path.js';
+import { LANE } from '../../sim.js';
 import { V, box, at, tint, merge, solidMat, picture, sectors } from './paint.js';
 
 const { F, N, LEN, onTrack } = path;
 export const GROUND = 1.92;
-export const height = () => GROUND + 0.06; // karts that leave the road stand on this: level with the street
+export const height = () => GROUND - 0.16; // the engine stands karts off the road a little above this: on the street
+/* How far a spot is from the nearest alley. */
+export const alleyAt = (x, z) => nearCuts(rules.cuts, x, z)[0];
 
 /* Flat distance from a spot to the road, and the road's height there. */
 export function roadAt(x, z) {
@@ -34,7 +38,6 @@ function groundPicture() {
       g.strokeStyle = '#8b8b6a'; g.lineWidth = 0.3 * k; g.setLineDash([3 * k, 3 * k]); g.stroke(); g.setLineDash([]);
     }
     road(31, '#3a3547'); road(30, '#4a4254', [1.1 * k, 1.1 * k]); road(18, '#565066'); // paved pavements, then the kerb bed
-    for (const { points } of shortcuts) { g.strokeStyle = '#6a5a52'; g.lineWidth = 8 * k; g.beginPath(); points.forEach(([x, , z], i) => (i ? g.lineTo(px(x), px(z)) : g.moveTo(px(x), px(z)))); g.stroke(); }
     // the park round the monument
     const disc = (x, z, rad, c) => { g.fillStyle = c; g.beginPath(); g.arc(px(x), px(z), rad * k, 0, 7); g.fill(); };
     disc(MONUMENT.x, MONUMENT.z, 38, '#1c3a2c');
@@ -76,7 +79,9 @@ const BLACK = rgb(0x17171f), WHITE = rgb(0xd8d8e4), CONCRETE = rgb(0x77728a), SH
 function edges(scene) {
   const flat = (side) => {
     const sec = [[6, 0.02], [6.05, 0.13], [6.75, 0.13], [6.8, -0.1]];
-    return ribbon(side > 0 ? sec : sec.map(([x, y]) => [-x, y]).reverse(), (s) => (Math.floor(s / 2) % 2 ? BLACK : WHITE));
+    const g = ribbon(side > 0 ? sec : sec.map(([x, y]) => [-x, y]).reverse(), (s) => (Math.floor(s / 2) % 2 ? BLACK : WHITE)), P = g.attributes.position;
+    for (let i = 0; i < P.count; i++) if (alleyAt(P.getX(i), P.getZ(i)) < LANE + 0.7) P.setY(i, GROUND - 0.3);
+    return g;
   };
   const i0 = Math.floor(((FLYOVER[0] - 12) / LEN) * N), i1 = Math.ceil(((FLYOVER[1] + 12) / LEN) * N);
   const wall = (side) => {
@@ -123,12 +128,10 @@ function canal(scene) {
   water.position.set((x0 + x1) / 2, GROUND + 0.02, CANAL_Z); scene.add(water);
   const walls = [];
   for (let x = x0 + 4; x < x1; x += 8) for (const sd of [-1, 1]) { const z = CANAL_Z + sd * 4.8; if (roadAt(x, z)[0] < 19 || alleyAt(x, z) < 8) continue; walls.push(tint(box(8, 0.55, 0.6, x, GROUND + 0.27, z), 0x8a8298)); }
-  /* the plank bridge where the alley crosses */
-  {
-    const [a, b] = [shortcuts[1].points[2], shortcuts[1].points[3]], u = (CANAL_Z - a[2]) / (b[2] - a[2]), mx = a[0] + (b[0] - a[0]) * u, ry = Math.atan2(b[0] - a[0], b[2] - a[2]);
-    const l = [tint(box(6.4, 0.08, 11, 0, 0.04), 0x8a6238)];
-    for (const x of [-3.3, 3.3]) { l.push(tint(box(0.14, 0.14, 11, x, 0.85), 0x8a5a38)); for (let z = -5; z <= 5; z += 2.5) l.push(tint(box(0.18, 0.9, 0.18, x, 0.45, z), 0x6a4630)); }
-    walls.push(at(merge(l), V(mx, GROUND - 0.03, CANAL_Z), ry));
+  /* rails beside the alley where it crosses */
+  for (const cut of rules.cuts || []) for (let d = 1; d < cut.len - 1; d += 2) {
+    const o = cut.onTrack(d); if (Math.abs(o.p.z - CANAL_Z) > 6 || o.p.x > -62) continue;
+    for (const sd of [-1, 1]) { const q = cut.onTrack(d, sd * (LANE + 0.9)).p; walls.push(at(merge([tint(box(0.18, 0.95, 0.18, 0, 0.45), 0x6a4630), tint(box(0.14, 0.14, 2.1, 0, 0.9), 0x8a5a38)]), V(q.x, GROUND - 0.03, q.z), Math.atan2(o.t.x, o.t.z))); }
   }
   /* bridge railings */
   for (let d = -7; d <= 7; d += 2) for (const sd of [-1, 1]) {

@@ -2,8 +2,8 @@
 // the monument, the fountain, street lamps and the train. All names on the signs are made up.
 import * as THREE from 'three';
 import { U, NL, rng } from '../../common.js';
-import { path, alleyAt, FOUNTAIN, MONUMENT, CANAL_Z, START } from './path.js';
-import { roadAt, raised, GROUND } from './land.js';
+import { path, FOUNTAIN, MONUMENT, CANAL_Z, START } from './path.js';
+import { roadAt, raised, alleyAt, GROUND } from './land.js';
 import { V, box, cyl, at, tint, merge, solidMat, glowMat, picture, sectors } from './paint.js';
 
 const { F, N, LEN, onTrack } = path;
@@ -155,7 +155,7 @@ export function buildCity(scene, Q) {
     const kinds = [car(0xd8dbe4), car(0x2b55c0), car(0xc0342c), car(0x1f8f6a, true), trike(0xf0761c), car(0x30303c)], lists = kinds.map(() => []);
     for (const [x0, z0, x1, z1] of [[-120, 105.5, 120, 105.5], [114.5, 100, 114.5, -118], [-121.5, -118, -121.5, 100], [116, -124.5, -116, -124.5]]) {
       const len = Math.hypot(x1 - x0, z1 - z0), dx = (x1 - x0) / len, dz = (z1 - z0) / len;
-      for (let d = 3; d < len; d += 5.4 + R() * 2.6) { const x = x0 + dx * d, z = z0 + dz * d; if (roadAt(x, z)[0] < 17 || alleyAt(x, z) < 6) continue; lists[(R() * kinds.length) | 0].push({ p: spot(x, z), ry: Math.atan2(dx, dz), ph: R() * 6, dx, dz }); }
+      for (let d = 3; d < len; d += 5.4 + R() * 2.6) { const x = x0 + dx * d, z = z0 + dz * d; if (roadAt(x, z)[0] < 19 || alleyAt(x, z) < 6) continue; lists[(R() * kinds.length) | 0].push({ p: spot(x, z), ry: Math.atan2(dx, dz), ph: R() * 6, dx, dz }); }
     }
     const M = new THREE.Matrix4(), q = new THREE.Quaternion(), one = V(1, 1, 1), p = V();
     const meshes = kinds.map((g, i) => { const m = new THREE.InstancedMesh(g, solidMat, lists[i].length); scene.add(m); return m; });
@@ -220,6 +220,7 @@ export function buildCity(scene, Q) {
     for (let i = 0; i * step < LEN - 1; i++) {
       const s = i * step + 6, sd = i % 2 ? -1 : 1, up = raised(s), o = onTrack(s, sd * (up ? 6.35 : 7.6)), ry = Math.atan2(-o.r.x * sd, -o.r.z * sd);
       const foot = o.p.clone(); if (!up) foot.y = GROUND;
+      if (alleyAt(foot.x, foot.z) < 5) continue; // not in the mouth of an alley
       solid.push(at(merge([tint(cyl(0.09, 0.16, 6.2, 6, 0, 3.1), 0x6a6488), tint(box(0.12, 0.12, 1.9, 0, 6.15, 0.9), 0x6a6488)]), foot, ry));
       const head = foot.clone().addScaledVector(o.r, -sd * 1.75); head.y += 6.0;
       shine.push(at(tint(box(0.42, 0.16, 0.7), 0xffc878, 3.4), head, ry));

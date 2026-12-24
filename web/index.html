@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Gasspol</title>
+<link rel="icon" href="img/icon.svg" type="image/svg+xml">
 <meta name="claude:search" content="Gasspol, game balap kart 3D di lintasan gunung es malam hari. Pilih pembalap dan kart di garasi, lalu balapan 3 lap lawan lima bot dengan drift boost, bola salju, dan ranjau es. Bisa pakai keyboard atau tombol sentuh. A playable 3D kart racing game in the style of classic arcade kart racers.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@600;800&display=swap">
@@ -29,8 +30,19 @@ canvas#garage,canvas#race{position:fixed;inset:0;width:100%;height:100%;display:
 canvas#garage{cursor:grab}canvas#garage:active{cursor:grabbing}
 #top{position:absolute;left:var(--sl);right:var(--sr);top:var(--st);display:flex;justify-content:space-between;align-items:flex-start;gap:10px;pointer-events:none;flex-wrap:wrap}
 #top>*{pointer-events:auto}
-#top h1{margin:0;font-size:clamp(24px,3.4cqw,38px);line-height:1;text-shadow:0 2px 14px #000a}
-#top .opts{display:flex;gap:8px;flex-wrap:wrap}
+#top h1{margin:0;pointer-events:none}#top h1 img{display:block;width:clamp(150px,22cqw,270px);height:auto;filter:drop-shadow(0 3px 10px #0008)}
+#menubtn{background:var(--panel)}
+img.logo{width:min(320px,70cqw);height:auto;justify-self:center}
+.opt{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}.opt>span{font-weight:800}
+#trackbtn{padding:4px 12px 4px 4px;gap:10px;text-align:left;min-height:54px;background:var(--panel)}#trackbtn img{height:44px;width:auto;aspect-ratio:16/9;border-radius:9px;background:#2c5359}#trackbtn small{display:block;font-size:11px;opacity:.75;margin-bottom:3px}
+.card.maps-card{width:min(860px,100%)}
+.maps{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px}
+.maps button{display:grid;gap:5px;justify-items:center;padding:5px 5px 9px;min-height:0;border-width:3px}
+.maps img{display:block;width:100%;height:auto;aspect-ratio:16/9;border-radius:9px;background:#2c5359}
+.maps button[aria-pressed=true]{border-color:var(--lamp)}.maps small{font-size:12px;opacity:.8}
+#wherepic{width:96px;height:auto;aspect-ratio:16/9;border-radius:8px;background:#2c5359}
+p.line.small{margin:0}
+@container (max-height:560px){.maps-card{padding:12px;gap:8px}.maps{grid-template-columns:repeat(3,minmax(0,1fr))}.maps small{display:none}}
 #dock{position:absolute;left:0;right:0;bottom:0;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:14px 32px;padding:56px var(--sr) var(--sb) var(--sl);background:linear-gradient(#0d1e2300,#0a1730d0 45%,#071225f2);pointer-events:none}
 #dock>*{pointer-events:auto}
 #who h2{margin:0;font-size:clamp(34px,5cqw,60px);line-height:1}
@@ -58,8 +70,6 @@ canvas#garage{cursor:grab}canvas#garage:active{cursor:grabbing}
 #time{font:400 28px/1.1 "Lilita One",sans-serif;font-variant-numeric:tabular-nums}
 #best,#fps{font-size:13px;opacity:.85}
 #pausebtn{right:var(--sr);top:var(--st);pointer-events:auto;background:var(--panel)}
-#hud-mute{right:calc(var(--sr) + 52px);top:var(--st);pointer-events:auto}
-.speaker{padding:0;width:44px;background:var(--panel)}.speaker[aria-pressed=true]{background:var(--panel);color:var(--ice);border-color:var(--line)}.speaker[aria-pressed=true] .off,.speaker[aria-pressed=false] .on{display:none}
 #map{left:var(--sl);bottom:var(--sb);width:clamp(120px,17cqw,190px);aspect-ratio:1;opacity:.92}
 #note{left:50%;top:24%;transform:translateX(-50%);width:min(94cqw,640px);text-align:center;font:400 clamp(24px,4.4cqw,40px)/1.15 "Lilita One",sans-serif}
 #note.big{font-size:clamp(54px,12cqw,120px);top:20%}
@@ -75,7 +85,7 @@ canvas#garage{cursor:grab}canvas#garage:active{cursor:grabbing}
 .pips{display:flex;gap:6px}.pip{width:22px;height:8px;border-radius:6px;background:#dff1ff33}.pip.on{background:var(--lamp)}
 #item{right:var(--sr);top:calc(var(--st) + 122px);pointer-events:auto;width:86px;height:86px;border-radius:20px;background:var(--panel);border:2px solid var(--line);flex-direction:column;gap:3px;padding:4px}
 #item[data-kind=turbo]{border-color:#ffb45e;box-shadow:0 0 16px #ffb45e80}#item[data-kind=bola]{border-color:#bfe6ff;box-shadow:0 0 16px #bfe6ff80}#item[data-kind=ranjau]{border-color:#ff6b9a;box-shadow:0 0 16px #ff6b9a80}
-#item-icon{font-size:30px;line-height:1;min-height:30px}#item-name{font-size:11px;line-height:1.1;white-space:normal}
+#item-icon{font-size:30px;line-height:1;min-height:30px}#item[data-kind=joss]{border-color:#ffd23f;box-shadow:0 0 20px #ffd23fb0}#item[data-kind=joss] #item-icon{width:40px;height:40px;background:url(img/joss.svg) center/contain no-repeat}#item-name{font-size:11px;line-height:1.1;white-space:normal}
 #keys{left:50%;bottom:var(--sb);transform:translateX(-50%);font-size:13px;opacity:.85;text-align:center;width:min(520px,52cqw)}
 #drift:not([hidden])~#keys{visibility:hidden}
 /* phone layout: the stick and buttons are in controls.css */
@@ -87,7 +97,6 @@ canvas#garage{cursor:grab}canvas#garage:active{cursor:grabbing}
 #hud.split>#rank,#hud.split>#item,#hud.split>#drift,#hud.split>#keys,#hud.split>#touch{display:none}
 /* the middle column stays free for the pause button, clock and map; each picture writes on its outer side */
 #hud.split>#pausebtn{right:auto;left:50%;transform:translateX(-50%)}
-#hud.split>#hud-mute{right:auto;left:calc(50% + 28px)}
 #hud.split>#clock{left:50%;right:auto;top:calc(var(--st) + 48px);transform:translateX(-50%);text-align:center}#hud.split #best{display:none}
 #hud.split>#map{left:50%;top:50%;bottom:auto;transform:translate(-50%,-50%);width:clamp(110px,14cqw,180px)}
 #split{position:absolute;inset:0}
@@ -137,13 +146,8 @@ li.me{background:var(--lamp);color:#1d1030}
 <div id="select" hidden>
   <canvas id="garage" aria-label="Garasi: pembalap dan kart pilihanmu. Geser untuk memutar."></canvas>
   <div id="top">
-    <h1>Gasspol</h1>
-    <div class="opts">
-      <button class="speaker" data-mute aria-label="Suara" aria-pressed="true"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor"/><path class="on" d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/><path class="off" d="M16 9l6 6M22 9l-6 6"/></svg></button>
-      <div class="seg" id="tracks" role="group" aria-label="Lintasan"></div>
-      <div class="seg" id="diffs" role="group" aria-label="Tingkat lawan"><button data-diff="santai">Santai</button><button data-diff="normal">Normal</button><button data-diff="ngebut">Ngebut</button></div>
-      <div class="seg" role="group" aria-label="Grafis"><button data-gfx="auto">Grafis otomatis</button><button data-gfx="ringan">Ringan</button><button data-gfx="tinggi">Tinggi</button></div>
-    </div>
+    <h1><img src="img/logo.svg" alt="Gasspol" width="484" height="112"></h1>
+    <button id="menubtn" aria-haspopup="dialog"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M4 6.5h16M4 12h16M4 17.5h16"/></svg>Menu</button>
   </div>
   <section id="dock">
     <div id="who" aria-live="polite">
@@ -153,7 +157,7 @@ li.me{background:var(--lamp);color:#1d1030}
     <div class="pick">
       <div class="row" id="drivers" role="group" aria-label="Pilih pembalap"></div>
       <div class="row" id="karts" role="group" aria-label="Pilih kart"></div>
-      <div id="start"><input id="myname" maxlength="14" placeholder="Namamu" aria-label="Namamu" autocomplete="off" hidden><button id="party" hidden>Main bareng</button><button id="go" class="primary">Balapan!</button></div>
+      <div id="start"><button id="trackbtn" type="button" aria-haspopup="dialog"><img id="trackpic" alt="" width="640" height="360"><span><small>Lintasan</small><b id="trackname"></b></span></button><input id="myname" maxlength="14" placeholder="Namamu" aria-label="Namamu" autocomplete="off" hidden><button id="party" hidden>Main bareng</button><button id="go" class="primary">Balapan!</button></div>
     </div>
   </section>
 </div>
@@ -161,8 +165,7 @@ li.me{background:var(--lamp);color:#1d1030}
 <div id="hud" hidden>
   <div id="rank"><span id="place">1</span><span id="of">/6</span><div id="lap">Lap 1/3</div><div id="fps"></div></div>
   <div id="clock"><div id="time">0:00.00</div><div id="best"></div></div>
-  <button id="pausebtn" aria-label="Jeda">II</button>
-  <button id="hud-mute" class="speaker" data-mute aria-label="Suara" aria-pressed="true"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor"/><path class="on" d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/><path class="off" d="M16 9l6 6M22 9l-6 6"/></svg></button>
+  <button id="pausebtn" aria-label="Menu"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M4 6.5h16M4 12h16M4 17.5h16"/></svg></button>
   <canvas id="map" aria-label="Peta lintasan"></canvas>
   <div id="note" role="status"></div>
   <button id="item" data-kind=""><span id="item-icon"></span><span id="item-name">Kosong</span></button>
@@ -185,7 +188,7 @@ li.me{background:var(--lamp);color:#1d1030}
 <div id="lobby" class="sheet" hidden>
   <div class="card wide" role="dialog" aria-label="Main bareng">
     <h2>Main bareng</h2>
-    <p class="small">Lintasan: <b id="where"></b></p>
+    <p class="line small"><img id="wherepic" alt="" width="640" height="360"><span>Lintasan: <b id="where"></b></span></p>
     <div class="line"><div class="seg" role="group" aria-label="Cara main"><button data-mode="stik">HP jadi stik</button><button data-mode="each">HP masing-masing</button></div></div>
     <div class="invite"><canvas id="qr" aria-label="Kode QR untuk bergabung"></canvas><div><div id="code" class="lilita"></div><p id="how"></p><p id="link" class="small"></p><p id="route" class="small"></p></div></div>
     <ol id="people"></ol>
@@ -195,10 +198,28 @@ li.me{background:var(--lamp);color:#1d1030}
 
 <div id="wait" class="sheet" hidden>
   <div class="card" role="status">
-    <h2>Gasspol</h2>
+    <h2><img class="logo" src="img/logo.svg" alt="Gasspol" width="484" height="112"></h2>
     <p id="wait-text" class="line"></p>
     <ol id="wait-people"></ol>
     <div class="line"><button id="wait-close">Keluar</button></div>
+  </div>
+</div>
+
+<div id="menu" class="sheet" hidden>
+  <div class="card" role="dialog" aria-label="Menu">
+    <h2>Menu</h2>
+    <div class="opt" id="diffrow"><span>Lawan</span><div class="seg" id="diffs" role="group" aria-label="Tingkat lawan"><button data-diff="santai">Santai</button><button data-diff="normal">Normal</button><button data-diff="ngebut">Ngebut</button></div></div>
+    <div class="opt"><span>Grafis</span><div class="seg" role="group" aria-label="Grafis"><button data-gfx="auto">Otomatis</button><button data-gfx="ringan">Ringan</button><button data-gfx="tinggi">Tinggi</button></div></div>
+    <div class="line"><button data-set="sound">Suara</button><button data-set="music">Musik</button><button data-set="fps">Tampilkan fps</button></div>
+    <button class="primary" data-close>Tutup</button>
+  </div>
+</div>
+
+<div id="tracksheet" class="sheet" hidden>
+  <div class="card maps-card" role="dialog" aria-label="Pilih lintasan">
+    <h2>Pilih lintasan</h2>
+    <div id="tracks" class="maps"></div>
+    <div class="line"><button data-close>Tutup</button></div>
   </div>
 </div>
 
@@ -207,7 +228,7 @@ li.me{background:var(--lamp);color:#1d1030}
     <h2>Jeda</h2>
     <button id="resume" class="primary">Lanjut</button>
     <div class="line"><div class="seg" role="group" aria-label="Grafis"><button data-gfx="auto">Otomatis</button><button data-gfx="ringan">Ringan</button><button data-gfx="tinggi">Tinggi</button></div></div>
-    <div class="line"><button id="o-sound">Suara</button><button id="o-music">Musik</button><button id="o-fps">Tampilkan fps</button></div>
+    <div class="line"><button id="o-sound" data-set="sound">Suara</button><button id="o-music" data-set="music">Musik</button><button id="o-fps" data-set="fps">Tampilkan fps</button></div>
     <div class="line"><button id="restart">Ulangi balapan</button><button id="back">Ke garasi</button></div>
     <p class="small">Keyboard: ↑ gas, ← → belok, ↓ rem, Spasi drift, Shift turbo, E item. Lepas drift atau tekan turbo saat bar oranye. Tekan gas pas hitungan 1 buat start cepat. Di HP: joystick buat belok, tahan GAS buat maju, geser ke DRIFT buat drift.</p>
   </div>
@@ -222,7 +243,7 @@ li.me{background:var(--lamp);color:#1d1030}
   </div>
 </div>
 
-<div id="load" role="status"><b>Gasspol</b><div id="track"><div id="bar"></div></div><div id="msg">Membuka garasi</div></div>
+<div id="load" role="status"><img class="logo" src="img/logo.svg" alt="Gasspol" width="484" height="112"><div id="track"><div id="bar"></div></div><div id="msg">Membuka garasi</div></div>
 </div>
 <script>setTimeout(()=>{if(!window.kartGame)document.getElementById('msg').textContent='Mesin 3D-nya belum termuat. Cek koneksi, lalu muat ulang halaman ini.'},15000)</script>
 <script type="module" src="./js/app.js"></script>
