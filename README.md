@@ -1,6 +1,6 @@
 # Gasspol
 
-Game balap kart 3D di browser: lintasan gunung es malam hari, 6 pembalap, 4 kart, lawan bot atau bareng teman.
+Game balap kart 3D di browser: dua lintasan (Puncak Beku di gunung es malam hari, Lereng Merapi sore hari), 6 pembalap, 4 kart, lawan bot atau bareng teman.
 
 ```bash
 npm install     # sekali saja
