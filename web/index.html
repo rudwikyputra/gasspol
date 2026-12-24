@@ -6,6 +6,7 @@
 <meta name="claude:search" content="Gasspol, game balap kart 3D di lintasan gunung es malam hari. Pilih pembalap dan kart di garasi, lalu balapan 3 lap lawan lima bot dengan drift boost, bola salju, dan ranjau es. Bisa pakai keyboard atau tombol sentuh. A playable 3D kart racing game in the style of classic arcade kart racers.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@600;800&display=swap">
+<link rel="stylesheet" href="controls.css">
 <style>
 :root{color-scheme:dark;--night:#071634;--panel:#0a1c40e6;--ice:#dff1ff;--lamp:#ffb45e;--line:#dff1ff30;--sl:max(14px,env(safe-area-inset-left));--sr:max(14px,env(safe-area-inset-right));--st:max(12px,env(safe-area-inset-top));--sb:max(14px,env(safe-area-inset-bottom))}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
@@ -28,11 +29,11 @@ canvas#garage,canvas#race{position:fixed;inset:0;width:100%;height:100%;display:
 canvas#garage{cursor:grab}canvas#garage:active{cursor:grabbing}
 #top{position:absolute;left:var(--sl);right:var(--sr);top:var(--st);display:flex;justify-content:space-between;align-items:flex-start;gap:10px;pointer-events:none;flex-wrap:wrap}
 #top>*{pointer-events:auto}
-#top h1{margin:0;font-size:clamp(24px,3.4vw,38px);line-height:1;text-shadow:0 2px 14px #000a}
+#top h1{margin:0;font-size:clamp(24px,3.4cqw,38px);line-height:1;text-shadow:0 2px 14px #000a}
 #top .opts{display:flex;gap:8px;flex-wrap:wrap}
 #dock{position:absolute;left:0;right:0;bottom:0;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:14px 32px;padding:56px var(--sr) var(--sb) var(--sl);background:linear-gradient(#0d1e2300,#0a1730d0 45%,#071225f2);pointer-events:none}
 #dock>*{pointer-events:auto}
-#who h2{margin:0;font-size:clamp(34px,5vw,60px);line-height:1}
+#who h2{margin:0;font-size:clamp(34px,5cqw,60px);line-height:1}
 #who p{margin:4px 0 0;max-width:34ch}
 #stats{display:grid;grid-template-columns:max-content 130px;gap:3px 10px;align-items:center;font-size:13px;margin-top:8px}
 #stats i{display:block;height:8px;border-radius:9px;background:#dff1ff26;overflow:hidden}#stats b{display:block;height:100%;background:var(--lamp);border-radius:9px}
@@ -45,25 +46,25 @@ canvas#garage{cursor:grab}canvas#garage:active{cursor:grabbing}
 .row button:not(.on){opacity:.55}
 .row span{display:block;font-size:12px;line-height:1.15;padding-top:4px}
 #start{display:flex;gap:12px;align-items:center;justify-content:flex-end;flex-wrap:wrap}
-@media(max-width:940px){#dock{grid-template-columns:minmax(0,1fr);padding-top:36px;gap:8px}.pick{justify-items:stretch}.row{display:grid;grid-template-columns:repeat(6,minmax(0,72px))}.row button{width:auto}#karts{grid-template-columns:repeat(4,minmax(0,72px))}#karts canvas{aspect-ratio:1.45;object-fit:cover}#who{display:flex;gap:16px;align-items:end;justify-content:space-between}#who p{display:none}#start{justify-content:stretch}#start .primary{flex:1}}
-@media(max-height:560px) and (min-width:600px){#dock{grid-template-columns:auto auto;justify-content:space-between;padding-top:22px;gap:8px 20px}#who{display:block}#who p,#stats{display:none}#who h2{font-size:30px}.row{display:flex}.row button,#karts button{width:46px}.row span{display:none}#karts canvas{aspect-ratio:1}.primary{min-height:46px;font-size:20px}}
+@container (max-width:940px){#dock{grid-template-columns:minmax(0,1fr);padding-top:36px;gap:8px}.pick{justify-items:stretch}.row{display:grid;grid-template-columns:repeat(6,minmax(0,72px))}.row button{width:auto}#karts{grid-template-columns:repeat(4,minmax(0,72px))}#karts canvas{aspect-ratio:1.45;object-fit:cover}#who{display:flex;gap:16px;align-items:end;justify-content:space-between}#who p{display:none}#start{justify-content:stretch}#start .primary{flex:1}}
+@container (max-height:560px) and (min-width:600px){#dock{grid-template-columns:auto auto;justify-content:space-between;padding-top:22px;gap:8px 20px}#who{display:block}#who p,#stats{display:none}#who h2{font-size:30px}.row{display:flex}.row button,#karts button{width:46px}.row span{display:none}#karts canvas{aspect-ratio:1}.primary{min-height:46px;font-size:20px}}
 /* race HUD */
 #hud{position:fixed;inset:0;pointer-events:none;text-shadow:0 2px 8px #000c}
 #hud>*{position:absolute}
 #rank{left:var(--sl);top:var(--st);line-height:1}
-#place{font:400 clamp(48px,9vw,86px)/.9 "Lilita One","Arial Black",sans-serif}#of{font:400 24px "Lilita One",sans-serif;opacity:.8}
+#place{font:400 clamp(48px,9cqw,86px)/.9 "Lilita One","Arial Black",sans-serif}#of{font:400 24px "Lilita One",sans-serif;opacity:.8}
 #lap{font:400 22px/1.3 "Lilita One",sans-serif}
 #clock{right:var(--sr);top:calc(var(--st) + 52px);text-align:right}
 #time{font:400 28px/1.1 "Lilita One",sans-serif;font-variant-numeric:tabular-nums}
 #best,#fps{font-size:13px;opacity:.85}
 #pausebtn{right:var(--sr);top:var(--st);pointer-events:auto;background:var(--panel)}
-#map{left:var(--sl);bottom:var(--sb);width:clamp(120px,17vw,190px);aspect-ratio:1;opacity:.92}
-#note{left:50%;top:24%;transform:translateX(-50%);width:min(94vw,640px);text-align:center;font:400 clamp(24px,4.4vw,40px)/1.15 "Lilita One",sans-serif}
-#note.big{font-size:clamp(54px,12vw,120px);top:20%}
+#map{left:var(--sl);bottom:var(--sb);width:clamp(120px,17cqw,190px);aspect-ratio:1;opacity:.92}
+#note{left:50%;top:24%;transform:translateX(-50%);width:min(94cqw,640px);text-align:center;font:400 clamp(24px,4.4cqw,40px)/1.15 "Lilita One",sans-serif}
+#note.big{font-size:clamp(54px,12cqw,120px);top:20%}
 #note.long{font:800 16px/1.4 Nunito,sans-serif;top:70%}
 #note.pop{animation:pop .25s ease-out}
 @keyframes pop{from{scale:1.35;opacity:.2}}
-#drift{left:50%;bottom:calc(var(--sb) + 8px);transform:translateX(-50%);width:min(320px,46vw);display:grid;gap:5px;justify-items:center}
+#drift{left:50%;bottom:calc(var(--sb) + 8px);transform:translateX(-50%);width:min(320px,46cqw);display:grid;gap:5px;justify-items:center}
 #meter{width:100%;height:18px;border-radius:10px;background:#061130cc;border:2px solid #dff1ff80;overflow:hidden;position:relative}
 #meter::after{content:"";position:absolute;top:0;bottom:0;left:55%;right:0;background:#ff9b2f40;border-left:2px solid #ffb45e}
 #charge{display:block;height:100%;background:#35b6ff;width:0}
@@ -73,25 +74,13 @@ canvas#garage{cursor:grab}canvas#garage:active{cursor:grabbing}
 #item{right:var(--sr);top:calc(var(--st) + 122px);pointer-events:auto;width:86px;height:86px;border-radius:20px;background:var(--panel);border:2px solid var(--line);flex-direction:column;gap:3px;padding:4px}
 #item[data-kind=turbo]{border-color:#ffb45e;box-shadow:0 0 16px #ffb45e80}#item[data-kind=bola]{border-color:#bfe6ff;box-shadow:0 0 16px #bfe6ff80}#item[data-kind=ranjau]{border-color:#ff6b9a;box-shadow:0 0 16px #ff6b9a80}
 #item-icon{font-size:30px;line-height:1;min-height:30px}#item-name{font-size:11px;line-height:1.1;white-space:normal}
-#keys{left:50%;bottom:var(--sb);transform:translateX(-50%);font-size:13px;opacity:.85;text-align:center;width:min(520px,52vw)}
+#keys{left:50%;bottom:var(--sb);transform:translateX(-50%);font-size:13px;opacity:.85;text-align:center;width:min(520px,52cqw)}
 #drift:not([hidden])~#keys{visibility:hidden}
-/* touch controls */
-#touch{display:none;position:absolute;inset:0;pointer-events:none}
-.touch #touch{display:block}.touch #keys{display:none}
-.pad,#steer span{display:grid;place-items:center;border-radius:50%;background:#0a1c4099;border:2px solid #dff1ff59;touch-action:none;font:400 18px "Lilita One",sans-serif;padding:0;min-height:0}
-.pad.on,#steer span.on{background:#dff1ffd9;color:var(--night);text-shadow:none}
-#steer{position:absolute;left:0;bottom:0;padding:10px 10px var(--sb) var(--sl);display:flex;gap:12px;pointer-events:auto;touch-action:none}
-#steer span{width:clamp(70px,19vw,92px);aspect-ratio:1;font-size:30px}
-#right{position:absolute;right:var(--sr);bottom:var(--sb);width:200px;height:190px}
-.pad{position:absolute;pointer-events:auto}
-#t-drift{right:0;bottom:0;width:108px;height:108px}#t-turbo{right:14px;bottom:118px;width:72px;height:72px;font-size:15px}#t-brake{right:122px;bottom:0;width:66px;height:66px;font-size:14px}
-.touch #map{left:50%;transform:translateX(-50%);bottom:auto;top:var(--st);width:clamp(84px,14vw,130px)}
+/* phone layout: the stick and buttons are in controls.css */
+.touch #keys,.touch #item{display:none}
+.touch #map{left:50%;transform:translateX(-50%);bottom:auto;top:var(--st);width:clamp(84px,13cqw,130px)}
 .touch #note{top:30%}
-.touch #drift{bottom:var(--sb);width:min(260px,30vw)}
-.touch #item{top:calc(var(--st) + 118px);width:74px;height:74px}
-@media(max-height:560px){.touch #item{right:auto;left:var(--sl);top:calc(var(--st) + 108px)}}
-@media(max-width:600px){.touch #drift{bottom:calc(var(--sb) + 204px);width:56vw}}
-@media(max-width:520px){.touch #map{left:auto;right:auto;transform:none;left:var(--sl);top:calc(var(--st) + 100px);width:92px}#place{font-size:48px}#right{width:176px}#t-drift{width:96px;height:96px}#t-turbo{bottom:106px}#t-brake{right:108px;width:60px;height:60px}#steer{gap:8px}#steer span{width:72px}}
+.touch #drift{bottom:var(--sb);left:46%;width:min(220px,26cqw)}
 /* panels */
 .sheet{position:fixed;inset:0;display:grid;place-items:center;padding:16px;background:#050d25a6;z-index:4;overflow:auto}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:22px;padding:22px;width:min(440px,100%);display:grid;gap:12px;max-height:100%;overflow:auto}
@@ -102,14 +91,15 @@ li{display:grid;grid-template-columns:28px 1fr auto;gap:8px;padding:7px 12px;bor
 li.me{background:var(--lamp);color:#1d1030}
 .small{font-size:13px;opacity:.85;text-align:center;margin:0}
 #load{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;gap:16px;padding:24px;text-align:center;background:linear-gradient(#050d25,#0b2550 62%,#1c5a78);z-index:6}
-#load b{font:400 clamp(32px,7vw,56px)/1.05 "Lilita One","Arial Black",sans-serif}
-#track{width:min(280px,70vw);height:10px;border-radius:9px;background:#dff1ff26;overflow:hidden}#bar{height:100%;width:4%;background:var(--lamp);border-radius:9px;transition:width .2s}
+#load b{font:400 clamp(32px,7cqw,56px)/1.05 "Lilita One","Arial Black",sans-serif}
+#track{width:min(280px,70cqw);height:10px;border-radius:9px;background:#dff1ff26;overflow:hidden}#bar{height:100%;width:4%;background:var(--lamp);border-radius:9px;transition:width .2s}
 #load.stop #track{display:none}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 <script type="importmap">{"imports":{"three":"./lib/three.module.min.js","three/addons/":"./lib/addons/"}}</script>
 </head>
 <body>
+<div id="app">
 <canvas id="race" tabindex="0" aria-label="Balapan kart di Puncak Beku"></canvas>
 
 <div id="select" hidden>
@@ -144,8 +134,15 @@ li.me{background:var(--lamp);color:#1d1030}
   <div id="drift" hidden><div id="meter"><i id="charge"></i></div><div class="pips"><i class="pip"></i><i class="pip"></i><i class="pip"></i></div></div>
   <div id="keys">↑ gas · ← → belok · ↓ rem · tahan Spasi drift · Shift turbo saat bar oranye · E pakai item</div>
   <div id="touch">
-    <div id="steer" aria-label="Setir"><span id="t-left">◀</span><span id="t-right">▶</span></div>
-    <div id="right"><button class="pad" id="t-turbo" data-pad="turbo">TURBO</button><button class="pad" id="t-brake" data-pad="brake">REM</button><button class="pad" id="t-drift" data-pad="drift">DRIFT</button></div>
+    <div id="stick-zone" aria-label="Setir"></div>
+    <div id="stick"><span id="knob"></span></div>
+    <div id="right">
+      <button class="pad" id="t-gas" data-pad="gas">GAS</button>
+      <button class="pad" id="t-drift" data-pad="drift">DRIFT</button>
+      <button class="pad" id="t-turbo" data-pad="turbo">TURBO</button>
+      <button class="pad" id="t-item" data-pad="item" data-kind=""><b id="t-item-icon"></b><span id="t-item-name">Kosong</span></button>
+      <button class="pad" id="t-brake" data-pad="brake">REM</button>
+    </div>
   </div>
 </div>
 
@@ -154,9 +151,9 @@ li.me{background:var(--lamp);color:#1d1030}
     <h2>Jeda</h2>
     <button id="resume" class="primary">Lanjut</button>
     <div class="line"><div class="seg" role="group" aria-label="Grafis"><button data-gfx="auto">Otomatis</button><button data-gfx="ringan">Ringan</button><button data-gfx="tinggi">Tinggi</button></div></div>
-    <div class="line"><button id="o-sound">Suara</button><button id="o-gas">Gas otomatis</button><button id="o-fps">Tampilkan fps</button></div>
+    <div class="line"><button id="o-sound">Suara</button><button id="o-fps">Tampilkan fps</button></div>
     <div class="line"><button id="restart">Ulangi balapan</button><button id="back">Ke garasi</button></div>
-    <p class="small">Keyboard: ↑ gas, ← → belok, ↓ rem, Spasi drift, Shift turbo, E item. Lepas drift atau tekan turbo saat bar oranye. Tekan gas pas hitungan 1 buat start cepat.</p>
+    <p class="small">Keyboard: ↑ gas, ← → belok, ↓ rem, Spasi drift, Shift turbo, E item. Lepas drift atau tekan turbo saat bar oranye. Tekan gas pas hitungan 1 buat start cepat. Di HP: joystick buat belok, tahan GAS buat maju, geser ke DRIFT buat drift.</p>
   </div>
 </div>
 
@@ -170,6 +167,7 @@ li.me{background:var(--lamp);color:#1d1030}
 </div>
 
 <div id="load" role="status"><b>Gasspol</b><div id="track"><div id="bar"></div></div><div id="msg">Membuka garasi</div></div>
+</div>
 <script>setTimeout(()=>{if(!window.kartGame)document.getElementById('msg').textContent='Mesin 3D-nya belum termuat. Cek koneksi, lalu muat ulang halaman ini.'},15000)</script>
 <script type="module" src="./js/app.js"></script>
 </body>

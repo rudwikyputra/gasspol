@@ -6,6 +6,7 @@ import { createRace, stepRace, results, progress, STEP, LAPS, DRIFT, KART_STATS 
 import { track } from './track.js';
 import { F } from './curve.js';
 import * as audio from './audio.js';
+import { touchPads, keepLandscape, goLandscape, local } from './controls.js';
 
 const $ = (id) => document.getElementById(id);
 const coarse = matchMedia('(pointer: coarse)').matches, still = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -22,7 +23,7 @@ const store = {
   set(k, v) { try { localStorage.setItem('kart-es:' + k, JSON.stringify(v)); } catch { /* private mode */ } },
 };
 const pickFrom = (v, list, d) => (list.includes(v) ? v : d);
-const state = { driver: 'nara', kart: 'kancil', diff: 'normal', gfx: 'auto', sound: true, fps: true, autoGas: coarse };
+const state = { driver: 'nara', kart: 'kancil', diff: 'normal', gfx: 'auto', sound: true, fps: true };
 function restore(saved) {
   Object.assign(state, store.get('pilihan', {}), saved || {});
   state.driver = pickFrom(state.driver, DRIVERS.map((d) => d.id), 'nara'); state.kart = pickFrom(state.kart, KARTS.map((k) => k.id), 'kancil');
@@ -118,13 +119,13 @@ async function buildWorld() {
   canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); fail('Grafiknya berhenti. Muat ulang halaman ini.'); });
   const { createWorld } = await import('./world.js');
   const weak = (navigator.hardwareConcurrency || 4) <= 2 || state.gfx === 'ringan' || softwareGL(renderer);
-  const q = weak ? 'low' : coarse || Math.min(innerWidth, innerHeight) < 500 ? 'mid' : 'high';
+  const q = weak ? 'low' : coarse || Math.min($('app').clientWidth, $('app').clientHeight) < 500 ? 'mid' : 'high';
   world = await createWorld(renderer, q, track.boxes, loading);
 }
 
 async function startRace() {
   if (screen !== 'garage' && screen !== 'race') return;
-  audio.unlock(); audio.setMuted(!state.sound);
+  audio.unlock(); audio.setMuted(!state.sound); goLandscape();
   screen = 'building'; $('result').hidden = $('pause').hidden = true; $('select').hidden = true;
   $('load').hidden = false; loading(0.02, 'Menyiapkan lintasan');
   try {
@@ -169,21 +170,21 @@ function watchFrames(raw) {
   if (avg < 17.5 && world.level < ring.ceil) { if (++ring.good >= 8) { world.setLevel(world.level + 1); ring.good = 0; ring.rest = 1.2; } } else ring.good = 0;
 }
 
-function fit() { if (world) world.resize(Math.max(2, innerWidth), Math.max(2, innerHeight), devicePixelRatio || 1); }
+function fit() { if (world) world.resize(Math.max(2, $('app').clientWidth), Math.max(2, $('app').clientHeight), devicePixelRatio || 1); }
 
 /* ---------- controls ---------- */
-const held = new Set(), touch = { left: false, right: false, drift: false, brake: false };
-let steer = 0, tapTurbo = false, tapItem = false;
-function release() { held.clear(); for (const k in touch) touch[k] = false; steer = 0; tapTurbo = tapItem = false; for (const b of document.querySelectorAll('.pad.on')) b.classList.remove('on'); }
+const held = new Set(), pads = touchPads(), touch = pads.state;
+let steer = 0, tapTurbo = false, tapItem = false, seenTurbo = 0, seenItem = 0;
+function release() { held.clear(); pads.release(); steer = 0; tapTurbo = tapItem = false; seenTurbo = touch.turbo; seenItem = touch.item; }
 const any = (...codes) => codes.some((c) => held.has(c));
 function readInput(dt) {
-  const goal = (any('ArrowRight', 'KeyD') || touch.right ? 1 : 0) - (any('ArrowLeft', 'KeyA') || touch.left ? 1 : 0);
-  const rate = goal === 0 || Math.sign(goal) !== Math.sign(steer) ? 12 : 7;
+  const keys = (any('ArrowRight', 'KeyD') ? 1 : 0) - (any('ArrowLeft', 'KeyA') ? 1 : 0), goal = keys || touch.steer;
+  const rate = !keys && touch.steer ? 16 : goal === 0 || Math.sign(goal) !== Math.sign(steer) ? 12 : 7;
   steer += Math.max(-rate * dt, Math.min(rate * dt, goal - steer));
   const brake = any('ArrowDown', 'KeyS') || touch.brake;
-  const gas = any('ArrowUp', 'KeyW') || (state.autoGas && race.time >= 0 && !brake);
-  const input = { steer, gas, brake, drift: any('Space', 'KeyZ', 'KeyJ') || touch.drift, turbo: tapTurbo, item: tapItem };
-  tapTurbo = tapItem = false; return input;
+  const gas = any('ArrowUp', 'KeyW') || touch.gas || touch.drift; // sliding the thumb onto DRIFT keeps the gas on
+  const input = { steer, gas, brake, drift: any('Space', 'KeyZ', 'KeyJ') || touch.drift, turbo: tapTurbo || touch.turbo !== seenTurbo, item: tapItem || touch.item !== seenItem };
+  tapTurbo = tapItem = false; seenTurbo = touch.turbo; seenItem = touch.item; return input;
 }
 const GAME_KEYS = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'];
 addEventListener('keydown', (e) => {
@@ -204,25 +205,15 @@ addEventListener('keyup', (e) => held.delete(e.code));
 addEventListener('blur', release);
 document.addEventListener('visibilitychange', () => { if (document.hidden && screen === 'race' && $('result').hidden) setPause(true); });
 
-{ // steering zone: the thumb can slide from one arrow to the other
-  const zone = $('steer'), fingers = new Map();
-  const read = () => { const r = zone.getBoundingClientRect(), mid = r.left + r.width / 2; touch.left = touch.right = false; for (const x of fingers.values()) touch[x < mid ? 'left' : 'right'] = true; $('t-left').classList.toggle('on', touch.left); $('t-right').classList.toggle('on', touch.right); };
-  zone.addEventListener('pointerdown', (e) => { e.preventDefault(); zone.setPointerCapture(e.pointerId); fingers.set(e.pointerId, e.clientX); read(); });
-  zone.addEventListener('pointermove', (e) => { if (fingers.has(e.pointerId)) { fingers.set(e.pointerId, e.clientX); read(); } });
-  for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) zone.addEventListener(n, (e) => { fingers.delete(e.pointerId); read(); });
-}
-for (const b of document.querySelectorAll('[data-pad]')) {
-  const k = b.dataset.pad;
-  b.addEventListener('pointerdown', (e) => { e.preventDefault(); b.setPointerCapture(e.pointerId); b.classList.add('on'); if (k === 'turbo') tapTurbo = true; else touch[k] = true; });
-  for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(n, () => { b.classList.remove('on'); if (k !== 'turbo') touch[k] = false; });
-}
 $('item').addEventListener('pointerdown', (e) => { e.preventDefault(); tapItem = true; });
 $('hud').addEventListener('contextmenu', (e) => e.preventDefault());
 
 /* ---------- on-screen information ---------- */
 const clock = (t) => { const m = Math.floor(Math.max(0, t) / 60), s = Math.max(0, t) - m * 60; return `${m}:${s < 10 ? '0' : ''}${s.toFixed(2)}`; };
 function note(text, seconds = 1.4, big = false) { const n = $('note'); n.textContent = text; n.classList.toggle('big', big); n.classList.toggle('long', text.length > 30); noteT = seconds; n.classList.remove('pop'); void n.offsetWidth; n.classList.add('pop'); }
-function setItem(kind) { const b = $('item'); b.dataset.kind = kind || ''; $('item-icon').textContent = kind ? ITEM[kind][1] : ''; $('item-name').textContent = kind ? ITEM[kind][0] : 'Kosong'; b.setAttribute('aria-label', kind ? 'Pakai ' + ITEM[kind][0] : 'Belum ada item'); }
+function setItem(kind) { const b = $('item'); b.dataset.kind = kind || ''; $('item-icon').textContent = kind ? ITEM[kind][1] : ''; $('item-name').textContent = kind ? ITEM[kind][0] : 'Kosong'; b.setAttribute('aria-label', kind ? 'Pakai ' + ITEM[kind][0] : 'Belum ada item');
+  const t = $('t-item'); t.dataset.kind = kind || ''; $('t-item-icon').textContent = kind ? ITEM[kind][1] : ''; $('t-item-name').textContent = kind ? ITEM[kind][0] : 'Kosong'; t.setAttribute('aria-label', b.getAttribute('aria-label'));
+}
 function react(e) {
   if (e.type === 'count') { note(String(e.n), 0.9, true); audio.sfx.count(); return; }
   if (e.type === 'go') { note('GAS!', 1, true); audio.sfx.go(); return; }
@@ -320,7 +311,7 @@ function raceLoop(now) {
 
 /* ---------- menus ---------- */
 function showSettings() {
-  $('o-sound').setAttribute('aria-pressed', state.sound); $('o-gas').setAttribute('aria-pressed', state.autoGas); $('o-fps').setAttribute('aria-pressed', state.fps);
+  $('o-sound').setAttribute('aria-pressed', state.sound); $('o-fps').setAttribute('aria-pressed', state.fps);
   for (const b of document.querySelectorAll('[data-gfx]')) b.setAttribute('aria-pressed', b.dataset.gfx === state.gfx);
 }
 function setGfx(v) {
@@ -344,17 +335,17 @@ document.addEventListener('click', (e) => {
   if (b.id === 'pausebtn') setPause(true);
   if (b.id === 'back' || b.id === 'back2') toGarage();
   if (b.id === 'o-sound') { state.sound = !state.sound; audio.unlock(); audio.setMuted(!state.sound); save(); showSettings(); }
-  if (b.id === 'o-gas') { state.autoGas = !state.autoGas; save(); showSettings(); }
   if (b.id === 'o-fps') { state.fps = !state.fps; save(); showSettings(); if (!state.fps) $('fps').textContent = ''; }
 });
 // garage: drag to turn, wheel to move closer
 { let at = null; const c = $('garage');
-  c.addEventListener('pointerdown', (e) => { c.setPointerCapture(e.pointerId); at = [e.clientX, e.clientY]; });
-  c.addEventListener('pointermove', (e) => { if (!at || !stage) return; stage.drag(e.clientX - at[0], e.clientY - at[1]); at = [e.clientX, e.clientY]; });
+  c.addEventListener('pointerdown', (e) => { c.setPointerCapture(e.pointerId); const p = local(e); at = [p.x, p.y]; });
+  c.addEventListener('pointermove', (e) => { if (!at || !stage) return; const p = local(e); stage.drag(p.x - at[0], p.y - at[1]); at = [p.x, p.y]; });
   for (const n of ['pointerup', 'pointercancel']) c.addEventListener(n, () => { at = null; });
   c.addEventListener('wheel', (e) => { if (!stage) return; e.preventDefault(); stage.zoom = Math.min(1.35, Math.max(0.5, stage.zoom * Math.exp(e.deltaY * 0.0012))); }, { passive: false });
 }
-new ResizeObserver(() => { if (screen === 'garage') sizeGarage(); fit(); }).observe(document.body);
+keepLandscape();
+new ResizeObserver(() => { if (screen === 'garage') sizeGarage(); fit(); }).observe($('app'));
 new ResizeObserver(() => { if (screen === 'garage') sizeGarage(); }).observe($('dock'));
 document.body.classList.toggle('touch', coarse);
 addEventListener('touchstart', () => document.body.classList.add('touch'), { once: true, passive: true });
