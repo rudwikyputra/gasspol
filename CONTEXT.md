@@ -14,7 +14,7 @@ Satu konsep, satu nama, di layar, kode, dan obrolan.
 | Boost | `boost` | Sisa waktu kecepatan tambahan, dari turbo, start, item, atau jalur biru |
 | Lintasan | `track`, `TRACKS` | Sirkuit yang dibalapin: Puncak Beku, dan yang ditambah di `web/js/tracks/` |
 | Peti | `boxes` | Kotak es di jalan yang memberi item |
-| Item | `item` | `turbo`, `bola` (bola salju), `ranjau` (ranjau es) |
+| Item | `item` | `turbo`, `bola` (bola salju; kelapa di Teluk Layang), `ranjau` (ranjau es; bulu babi di Teluk Layang) |
 | Tampilan ringan / penuh | `lite` / full | Dua cara menggambar lintasan yang sama |
 | Layar | `host` | Perangkat yang membuka room dan menjalankan balapan di mode multiplayer |
 | Stik | `stik`, `web/stik.html` | HP yang hanya mengirim tombol ke layar |

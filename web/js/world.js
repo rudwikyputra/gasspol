@@ -25,12 +25,12 @@ export const LEVELS = [
   { lite: 0, px: 1.60, msaa: 4, bloom: 1, mirror: 2, shadow: 1, trees: 1, reach: 1, snow: 1, lamps: 8, spray: 1, field: 400 },
 ];
 const Grade = {
-  uniforms: { tDiffuse: { value: null }, uT: { value: 0 }, uFade: { value: 1 }, uTint: { value: new THREE.Vector3(1, 1, 1) }, uFilm: { value: 1 } },
+  uniforms: { tDiffuse: { value: null }, uT: { value: 0 }, uFade: { value: 1 }, uTint: { value: new THREE.Vector3(1, 1, 1) }, uFilm: { value: 1 }, uExposure: { value: 1.18 } },
   vertexShader: 'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-  fragmentShader: `varying vec2 vUv;uniform sampler2D tDiffuse;uniform float uT,uFade,uFilm;uniform vec3 uTint;
+  fragmentShader: `varying vec2 vUv;uniform sampler2D tDiffuse;uniform float uT,uFade,uFilm,uExposure;uniform vec3 uTint;
   vec3 aces(vec3 v){v=mat3(.59719,.07600,.02840,.35458,.90834,.13383,.04823,.01566,.83777)*v;vec3 a=v*(v+.0245786)-.000090537,b=v*(.983729*v+.4329510)+.238081;v=a/b;return clamp(mat3(1.60475,-.10208,-.00327,-.53108,1.10813,-.07276,-.07367,-.00605,1.07602)*v,0.,1.);}
   void main(){vec3 c=max(texture2D(tDiffuse,vUv).rgb,0.);vec2 q=vUv-.5;
-   c*=1.-dot(q,q)*mix(.4,.75,uFilm);c=mix(clamp(c,0.,1.),aces(c*1.18),uFilm);
+   c*=1.-dot(q,q)*mix(.4,.75,uFilm);c=mix(clamp(c,0.,1.),aces(c*uExposure),uFilm);
    float l=dot(c,vec3(.2,.7,.1));c=mix(vec3(l),c,mix(1.,1.10,uFilm));c=mix(c,c*uTint,1.-l);
    c=mix(c*12.92,1.055*pow(max(c,1e-5),vec3(1./2.4))-.055,step(.0031308,c));
    c+=(fract(sin(dot(gl_FragCoord.xy+uT*61.,vec2(12.9898,78.233)))*43758.5453)-.5)/160.;
@@ -156,7 +156,7 @@ export async function createWorld(renderer, q = 'high', track, progress = () => 
 
   /* Picture chain: HDR scene, light bloom, then one grading pass. */
   const rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 0 }), comp = new EffectComposer(renderer, rt), bloom = new UnrealBloomPass(new THREE.Vector2(4, 4), ...S.bloom), grade = new ShaderPass(Grade);
-  grade.uniforms.uTint.value.set(...S.tint); grade.uniforms.uFilm.value = S.filmic === false ? 0 : 1;
+  grade.uniforms.uTint.value.set(...S.tint); grade.uniforms.uFilm.value = S.filmic === false ? 0 : 1; grade.uniforms.uExposure.value = S.exposure ?? 1.18;
   comp.addPass(new RenderPass(scene, cam)); comp.addPass(bloom); comp.addPass(grade); grade.needsSwap = false; const bs = bloom.setSize.bind(bloom); bloom.setSize = (w, h) => bs(Math.ceil(w / 2), Math.ceil(h / 2));
   let L = LEVELS[4], level = 4, tick = 0, cullAt = 0, size = [2, 2, 1]; const fr = new THREE.Frustum(), pv = new THREE.Matrix4(), ball = new THREE.Sphere(V(), 2.6); S.heavy.push(spray.mesh, sparks.mesh);
   const focus = V(), sf = V(), dir = V();

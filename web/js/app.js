@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { Stage, DRIVERS, KARTS } from '../kart/stage.js';
 import { unpack, canUnpack } from '../kart/baked.js';
-import { createRace, stepRace, results, progress, STEP, LAPS, DRIFT, KART_STATS } from './sim.js';
+import { createRace, stepRace, results, progress, STEP, DRIFT, KART_STATS } from './sim.js';
 import { TRACKS, trackById } from './tracks/index.js';
 import * as audio from './audio.js';
 import { songFor } from './songs.js';
@@ -320,10 +320,10 @@ function hud(dt) {
 function lapWatch() {
   const r = race.racers[me]; if (race.time < 0 || split()) return;
   const done = Math.floor(progress(race, r) / track.rules.len);
-  if (done >= lapNow && lapNow <= LAPS) {
+  if (done >= lapNow && lapNow <= race.laps) {
     const t = race.time - lapStart; lapStart = race.time; lapNow++;
     if (!party && (!bestLap || t < bestLap)) { bestLap = t; store.set(lapKey(), t); }
-    if (lapNow <= LAPS) { note(lapNow === LAPS ? 'Lap terakhir!' : `Lap ${lapNow}`, 1.6, true); audio.sfx.lap(); }
+    if (lapNow <= race.laps) { note(lapNow === race.laps ? 'Lap terakhir!' : `Lap ${lapNow}`, 1.6, true); audio.sfx.lap(); }
   }
 }
 function showResult() {
