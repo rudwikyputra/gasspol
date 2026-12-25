@@ -15,4 +15,7 @@ export const rules = {
   walls: [[TUNNEL[0] - 6, TUNNEL[1] + 6], [BRIDGE - 20, BRIDGE + 20], around(LEN, START, -52, 64)], // the tunnel, the bridge, the market street
 };
 // ground: the engine draws the lane on the terrain
-export const SHORTCUTS = [{ points: across(F, LEN, 485, 577), ground: true, color: 0x7fb8dd, trim: 0xe8f6ff }];
+export const SHORTCUTS = [
+  { points: across(F, LEN, 485, 577), ground: true, color: 0x7fb8dd, trim: 0xe8f6ff },
+  { points: across(F, LEN, 636, 158), ground: true, color: 0x9fd8f0, trim: 0xffffff }, // the causeway over the frozen lake
+];

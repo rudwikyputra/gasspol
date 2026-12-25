@@ -314,6 +314,7 @@ function react(e) {
   else if (e.type === 'knock') { audio.sfx.knock(); world.bump(0.35, e.r); }
   else if (e.type === 'shortcut') { say('Jalan pintas!'); audio.sfx.shortcut(); }
   else if (e.type === 'bump') { audio.sfx.bump(); world.bump(Math.min(0.8, e.force), e.r); }
+  else if (e.type === 'rough') { say(track.hazards.word); audio.sfx.bump(); world.bump(0.7, e.r); }
   else if (e.type === 'finish') { say('FINIS!', true); if (race.racers[e.r].place <= 3) audio.sfx.win(); else audio.sfx.finish(); if (e.r === me && !split()) release(); }
 }
 const lapKey = () => (track.id === 'beku' ? 'lap-terbaik' : 'lap-terbaik:' + track.id);

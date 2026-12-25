@@ -15,4 +15,8 @@ export const rules = {
   ...path.rules({ start: START, pads: [[START + 48, 1.8], [ARCH + 26, -1.6], [BRIDGE + 34, 0]], boxes: [105, 300, 535] }),
   walls: [[BRIDGE - 18, BRIDGE + 18], [ARCH - 9, ARCH + 9], around(path.LEN, START, -52, 64)], // the bridge, the stone arch, the market street
 };
-export const SHORTCUTS = [{ points: across(path.F, path.LEN, 35, 179), ground: true, color: 0x8a6445, trim: 0xf0d9a0 }, { points: across(path.F, path.LEN, 294, 382), ground: true, color: 0x6e5a52, trim: 0xf0d9a0 }];
+export const SHORTCUTS = [
+  { points: across(path.F, path.LEN, 35, 179), ground: true, color: 0x8a6445, trim: 0xf0d9a0 },
+  { points: across(path.F, path.LEN, 294, 382), ground: true, color: 0x6e5a52, trim: 0xf0d9a0 },
+  { points: across(path.F, path.LEN, 508, 610), ground: true, color: 0x5e4a48, trim: 0xffb060 }, // the sand miners' track
+];

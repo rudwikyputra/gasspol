@@ -44,6 +44,8 @@ export const SHORTCUTS = [
   shortcut('pematang', 'Pematang', [41, 7], [[32.5, 3.5], [27.5, -5], [27, -16], [31, -26]], [40, -31], 0),
   // the irrigation chute on the way down
   shortcut('saluran', 'Saluran air', [-76, -36], [[-74, -12], [-72, 10]], [-71, 32]),
+  // the farm lane across the top fields
+  shortcut('ladang', 'Jalan tani', [78, -52], [[62, -62], [24, -68], [-18, -70], [-52, -72]], [-69, -68], 0),
 ];
 
 export const rules = {

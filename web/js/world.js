@@ -9,6 +9,7 @@ import { Puffs } from './fx.js';
 import { makeRacer } from './racers.js';
 import { prepareRacer, lookRacer, resetLite } from './lite.js';
 import { drawCuts } from './cuts.js';
+import { hazardKit } from './hazards.js';
 import { makeTrail } from './trails.js';
 import { nearCuts } from './path.js';
 import { LANE } from './sim.js';
@@ -194,6 +195,7 @@ export async function createWorld(renderer, q = 'high', track, progress = () => 
   sun.castShadow = true; sun.shadow.mapSize.set(Q.shadow, Q.shadow);
   const items = itemKit(scene, track.rules.boxes, onTrack, S.itemLook);
   drawCuts(scene, track, onTrack);
+  const hazards = hazardKit(scene, onTrack, track.hazards?.kind);
   const cuts = track.rules.cuts || [], near = [0, 0];
   /* Where a kart is drawn: `ahead` metres further on than its spot, x to the right, `lift` above the ground.
      On a shortcut the lane is the road; far off the road the kart follows the ground. */
@@ -360,7 +362,7 @@ export async function createWorld(renderer, q = 'high', track, progress = () => 
       time += dt; U.uTime.value = time; if (dt) S.update(time, dt, rigs[0]?.cam.position);
       field.forEach((c, i) => { c.sim = race.racers[i]; });
       field.forEach((c, i) => pose(c, view[i], dt, race));
-      items.update(race, time);
+      items.update(race, time); hazards(race, time);
       if (rigs[0]) drawMode(race, field, field[rigs[0].i], time, dt, L.spray);
       if (dt) { for (const q2 of items.positions()) spray.emit(q2, v2.set((rnd() - 0.5) * 2, rnd(), (rnd() - 0.5) * 2), 0.6, [0.45, 0.6, 0.85], 0.4); for (const g of rigs) camera(g, race, view, dt); }
       spray.flush(); sparks.flush();

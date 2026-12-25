@@ -37,6 +37,8 @@ const THIEF = { lead: 30, rest: 2.4, dash: 1.5 }; // metres ahead at the start, 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const wrap = (d, len) => ((((d + len / 2) % len) + len) % len) - len / 2;
 export const DRIFT = { time: 1.5, zone: 0.55, chain: 3 };
+/* Where a thing lying on the road is right now: some of them walk from side to side. */
+export const hazardX = (h, time) => (h.sway ? h.x + h.sway * Math.sin(time * h.rate + h.s) : h.x);
 const walled = (track, s) => { const q = ((s % track.len) + track.len) % track.len; return (track.walls || []).some(([a, b]) => (a <= b ? q >= a && q <= b : q >= a || q <= b)); };
 export const NO_INPUT = Object.freeze({ steer: 0, gas: false, brake: false, drift: false, turbo: false, item: false });
 
@@ -47,7 +49,7 @@ function seeded(seed) {
 
 /**
  * track: { len, start, laps?, sample(s) -> {k, line}, pads: [{s, x, len, half}], boxes: [{s, x}],
- *          walls?: [[s0, s1]], cuts?: see makeCut in path.js }
+ *          walls?: [[s0, s1]], cuts?: see makeCut in path.js, hazards?: [{s, x, sway, rate}] }
  * entries: [{ id, kart, bot, stats?, look?, name? }]  (grid order: first entry starts in front)
  * items: false = no crates. mode: { kind, goal } = an Adventure race, played by the first racer that isn't a bot.
  */
@@ -57,7 +59,7 @@ export function createRace(track, entries, { difficulty = 'normal', laps = track
     index: i, id: e.id, kart: e.kart, bot: !!e.bot, stats: e.stats || KART_STATS[e.kart], look: e.look, name: e.name,
     s: track.start - 5 - Math.floor(i / 2) * 3.6 - (i % 2) * 1.6, x: (i % 2 ? 1 : -1) * 2.1, psi: 0, v: 0,
     drift: 0, charge: 0, chain: 0, missed: false, boost: 0, spin: 0, safe: 0, item: null, itemWait: 0,
-    yaw: 0, turnRate: 0, gasHeld: -1, prevTurbo: false, prevItem: false,
+    yaw: 0, turnRate: 0, rough: 0, gasHeld: -1, prevTurbo: false, prevItem: false,
     lap: 1, place: i + 1, finished: null, lane: ((i * 0.618034) % 1) * 2 - 1,
     cut: null, cd: 0, es: 0, joss: 0, bumped: 0, hits: 0, lead: 0,
     takes: !!e.bot && ((i * 0.618034) % 1) > 0.6, // some bots know the shortcuts
@@ -67,6 +69,7 @@ export function createRace(track, entries, { difficulty = 'normal', laps = track
     track, racers, laps, difficulty, rnd, time: -COUNT, events: [], done: 0,
     boxes: crates ? track.boxes.map((b) => ({ s: b.s, x: b.x, off: 0 })) : [],
     shots: [], mines: [], nextId: 1, mode, over: null,
+    hazards: mode ? [] : track.hazards || [], // Adventure levels keep the clear road they were balanced on
   };
   if (mode) setUp(race);
   return race;
@@ -217,7 +220,7 @@ function drive(race, r, input, dt) {
   }
   if (race.time - dt < 0 && r.gasHeld >= 0.05 && r.gasHeld <= 0.75) { r.boost = 1.2; emit(race, 'start', r); }
 
-  r.boost = Math.max(0, r.boost - dt); r.safe = Math.max(0, r.safe - dt); r.joss = Math.max(0, r.joss - dt); r.bumped = Math.max(0, r.bumped - dt);
+  r.boost = Math.max(0, r.boost - dt); r.safe = Math.max(0, r.safe - dt); r.joss = Math.max(0, r.joss - dt); r.bumped = Math.max(0, r.bumped - dt); r.rough = Math.max(0, r.rough - dt);
   const cut = r.cut === null ? null : track.cuts[r.cut];
   const spinning = r.spin > 0; if (spinning) r.spin = Math.max(0, r.spin - dt);
   const i = spinning ? NO_INPUT : input;
@@ -296,6 +299,13 @@ function drive(race, r, input, dt) {
     b.off = 4; giveItem(race, r);
   }
 
+  // something lying (or walking) on the road: it takes the speed and the drift away
+  if (r.cut === null && r.joss <= 0 && r.rough <= 0 && r.spin <= 0) for (const h of race.hazards) {
+    if (Math.abs(wrap(r.s - h.s, len)) > 1.3 || Math.abs(r.x - hazardX(h, race.time)) > 1.15) continue;
+    r.rough = 1.2; r.v *= 0.6; r.boost = 0; r.drift = 0; r.charge = 0; r.chain = 0;
+    emit(race, 'rough', r); break;
+  }
+
   r.lap = clamp(Math.floor(progress(race, r) / len) + 1, 1, race.laps);
   if (r.finished === null && progress(race, r) >= race.laps * len) {
     r.finished = race.time; race.done += 1; r.item = null; emit(race, 'finish', r);
@@ -358,6 +368,11 @@ export function botInput(race, r) {
   if (cut) goal = 0;
   else if (r.takes) for (const c of track.cuts || []) { const d = wrap(r.s - c.from, len); if (d > -45 && d < 6) goal = c.side * 4.8; }
   for (const m of race.mines) { const d = wrap(m.s - r.s, len); if (d > 0 && d < 16 && Math.abs(m.x - goal) < 1.8) goal = m.x > 0 ? m.x - 2.4 : m.x + 2.4; }
+  for (const h of race.hazards) {
+    const d = wrap(h.s - r.s, len); if (cut || d <= 0 || d > 20) continue;
+    const x = hazardX(h, race.time + d / Math.max(8, r.v)); // where it will be when we get there
+    if (Math.abs(x - goal) < 2) goal = x > 0 ? x - 2.6 : x + 2.6;
+  }
   if (!r.item) for (const b of race.boxes) { const d = wrap(b.s - r.s, len); if (b.off <= 0 && d > 2 && d < 20 && Math.abs(b.x - r.x) < 2.6) { goal = b.x; break; } }
   if (race.mode && !cut) goal = modeGoal(race, r, goal) ?? goal;
   const here = cut ? cut.sample(r.cd) : track.sample(r.s), want = Math.atan((goal - r.x) / look);
@@ -458,7 +473,7 @@ export function results(race) {
 }
 
 /* A whole race as plain data, so the screen can send it to the other devices. */
-const KEPT = ['bot', 's', 'x', 'psi', 'v', 'drift', 'charge', 'chain', 'missed', 'boost', 'spin', 'safe', 'item', 'yaw', 'turnRate', 'gasHeld', 'prevTurbo', 'prevItem', 'lap', 'place', 'finished', 'itemWait', 'cut', 'cd', 'es', 'joss', 'bumped'];
+const KEPT = ['bot', 's', 'x', 'psi', 'v', 'drift', 'charge', 'chain', 'missed', 'boost', 'spin', 'safe', 'item', 'yaw', 'turnRate', 'gasHeld', 'prevTurbo', 'prevItem', 'lap', 'place', 'finished', 'itemWait', 'cut', 'cd', 'es', 'joss', 'bumped', 'rough'];
 const short = (v) => (typeof v === 'number' ? Math.round(v * 1e4) / 1e4 : v);
 export const snapshot = (race) => ({
   t: race.time, done: race.done, next: race.nextId,
