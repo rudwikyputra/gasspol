@@ -233,6 +233,7 @@ export function createAdventureUI(root, { onPlay, onClose, onShop } = {}) {
       const t = el('adv-what'); t.append(span('', TYPE[u.type] || 'Kebuka'), el('', '', 'b')); t.lastChild.textContent = u.name;
       c.append(art, t); gain.append(c);
     }
+    if (handlers.note) { const n = el('adv-note', '', 'p'); n.textContent = handlers.note; gain.append(n); }
     const go = R('.adv-go'), retry = R('.adv-retry'), forward = v.passed && !!handlers.onNext;
     go.hidden = !forward; go.textContent = last ? 'Lanjut' : 'Level berikutnya'; retry.textContent = v.passed ? 'Ulangi' : 'Coba lagi';
     go.classList.toggle('primary', forward); retry.classList.toggle('primary', !forward);

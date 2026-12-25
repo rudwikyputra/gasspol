@@ -127,6 +127,7 @@
 .adv-why{font-weight:800;line-height:1.3}
 .adv-facts{font-size:14px;color:#b9cdee;font-variant-numeric:tabular-nums}
 .adv-hint{font-size:14px;line-height:1.3;color:#ffd98a}.adv-hint:empty,.adv-facts:empty{display:none}
+.adv-note{font-size:13px;line-height:1.35;opacity:.85;margin:0;text-align:center}
 .adv-gain{display:flex;flex-direction:column;justify-content:safe center;gap:7px;overflow-y:auto;min-height:0}
 .adv-line{display:flex;align-items:center;gap:8px;font-weight:800;flex:none}
 .adv-line svg{width:28px;height:28px}.adv-line.star svg{color:#ffd23f}

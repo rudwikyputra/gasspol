@@ -29,3 +29,5 @@ Satu konsep, satu nama, di layar, kode, dan obrolan.
 | Bintang | `stars` | Nilai 1 sampai 3 per level; membuka kunci, tidak pernah berkurang |
 | Koin | `coins` | Uang di dalam game untuk belanja di Toko; bukan uang asli |
 | Toko | `shop`, `CATALOG` | Beli mobil, modifikasi, cat, topi, baju, kacamata |
+| Tamu | `tamu` | Main tanpa akun; progres cuma di perangkat |
+| Akun | `Account`, `akun` | Opsional, masuk pakai Google; menyimpan salinan progres Petualangan (docs/adr/0006) |

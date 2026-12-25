@@ -14,6 +14,10 @@ Tidak ada build step. Isi folder `web/` adalah game-nya; main sendiri bisa dari 
 
 Mode cerita main sendiri: 5 bab, 40 level (balapan, lawan waktu, kumpulin koin, duel, dan babak bonus). Tiap level dapat bintang (buka kunci) dan koin (belanja di Toko: mobil, modifikasi, cat, topi, baju, kacamata). Progres disimpan di browser itu. Spec: [docs/adventure.md](docs/adventure.md).
 
+## Akun (opsional)
+
+Main sebagai tamu tetap penuh. Masuk pakai Google (lewat Menu) menyimpan progres supaya bisa lanjut di perangkat lain. Tombolnya baru muncul setelah secret dipasang: [docs/akun.md](docs/akun.md). Data yang disimpan: [web/privasi.html](web/privasi.html).
+
 ## Main bareng
 
 1. Laptop dan semua HP di Wi-Fi yang sama, lalu `npm start` di laptop.
