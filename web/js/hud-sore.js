@@ -13,7 +13,8 @@ function build() {
   $('hud').append(box); num = box.querySelector('b'); bars = [...box.querySelectorAll('i')];
 }
 
-export function setSore(v) {
+export function setSore(v, id) {
+  if (v) $('garage').style.setProperty('--pit', `url(img/pit-${id}.webp)`); // the street behind the garage is the chosen track's
   if (v === on) return;
   on = v; if (v && !box) build();
   $('app').classList.toggle('sore', v);

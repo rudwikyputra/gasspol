@@ -22,5 +22,6 @@ export default {
   F: path.F,
   shortcuts: [{ points: across(path.F, path.LEN, 190, 354), ground: true, color: 0xb98a55, trim: 0xfff0c8 }],
   items: { bola: ['Kelapa', '●'], ranjau: ['Bulu babi', '✱'] },
+  hazards: { kind: 'kepiting', word: 'Nginjek kepiting!', count: 4, sway: 3.6, rate: 0.9 }, // in the way on the road (not in Adventure)
   scenery: () => import('./scenery.js'),
 };

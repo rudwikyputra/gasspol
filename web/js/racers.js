@@ -10,7 +10,7 @@ import { LAMPS, U, clamp, lerp, noise } from './common.js';
 
 /* Drivers and karts come from the shared set. Here they pick up this scene's light: nearby lamps, moon rim and settled snow. */
 export const CAST = ['nara', 'bimo', 'kelip', 'rangga'];
-const PIPES = { kancil: [0.24, 0.47, -0.95], badai: [0.20, 0.24, -0.92], gerobak: [0.24, 0.40, -0.86], ombak: [0.15, 0.20, -0.96], bajaj: [0.47, 0.60, -0.96], becak: [0.29, 0.93, -0.92] };
+const PIPES = { kancil: [0.24, 0.47, -0.95], badai: [0.20, 0.24, -0.92], gerobak: [0.24, 0.40, -0.86], ombak: [0.15, 0.20, -0.96], bajaj: [0.47, 0.60, -0.96], becak: [0.29, 0.93, -0.92], angkot: [0.22, 0.30, -0.93], pinisi: [0.25, 0.32, -0.98] };
 const SCALE = 1.5;
 let loadJson = async (p) => (await fetch(new URL(p, import.meta.url))).json();
 export const setLoader = (f) => { loadJson = f; };

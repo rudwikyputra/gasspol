@@ -1,5 +1,6 @@
 // The ground, the volcano, the road and the lahar.
 import * as THREE from 'three';
+import { wetPatches } from '../../street.js';
 import { U, clamp, lerp, smooth, noise, fbm, ridge } from '../../common.js';
 import { path, VOLCANO, RIVER, START, rules } from './path.js';
 import { nearCuts } from '../../path.js';
@@ -89,6 +90,8 @@ function roadPicture() {
   let seed = 9; const r = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
   for (const x of [-3.4, -1.5, 1.5, 3.4]) { g.fillStyle = 'rgba(30,22,26,.28)'; g.fillRect(px(x - 0.45), 0, px(x + 0.45) - px(x - 0.45), H); }
   for (let i = 0; i < 900; i++) { g.fillStyle = r() > 0.5 ? 'rgba(178,156,146,.38)' : 'rgba(30,22,26,.35)'; g.beginPath(); g.ellipse(r() * W, r() * H, 1 + r() * 2.5, 1 + r() * 2, 0, 0, 7); g.fill(); }
+  wetPatches(g, W, H, 31, 'rgba(24,14,30,.34)', 'rgba(255,170,110,.20)');
+  g.fillStyle = '#ffc52e'; for (const x of [-0.22, 0.08]) g.fillRect(px(x), 0, px(x + 0.14) - px(x), H);
   g.fillStyle = '#e8d9b0'; for (const x of [-5.35, 5.15]) g.fillRect(px(x), 0, px(x + 0.2) - px(x), H);
   const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.wrapT = THREE.RepeatWrapping; tex.anisotropy = 8; return tex;
 }

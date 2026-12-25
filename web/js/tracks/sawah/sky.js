@@ -1,5 +1,6 @@
 // A misty morning: sky with two rows of blue mountains painted on it, drifting mist and a flock of egrets.
 import * as THREE from 'three';
+import { CLOUD_GLSL } from '../../street.js';
 import { U, rng } from '../../common.js';
 import { SUN } from './paint.js';
 
@@ -10,12 +11,11 @@ function dome(forEnv) {
     uniforms: { uTime: U.uTime, uNoise: U.uNoise, uSun: { value: SUN }, uHaze: { value: HAZE }, uSoft: { value: forEnv ? 1 : 0 } }, side: THREE.BackSide, depthWrite: false, fog: false,
     vertexShader: 'varying vec3 vD;void main(){vD=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
     fragmentShader: `varying vec3 vD;uniform float uTime,uSoft;uniform sampler2D uNoise;uniform vec3 uSun,uHaze;
+    ${CLOUD_GLSL}
     void main(){vec3 d=normalize(vD);float y=max(d.y,0.);float az=atan(d.x,-d.z)/6.28318;
      float s=max(dot(normalize(vec3(d.x,0.,d.z)),normalize(vec3(uSun.x,0.,uSun.z))),0.);
      vec3 low=mix(uHaze,vec3(1.0,.62,.30),s*s*s);vec3 c=mix(low,vec3(.45,.60,.76),smoothstep(.03,.28,y));c=mix(c,vec3(.14,.30,.62),smoothstep(.25,.8,y));
-     float cl=texture2D(uNoise,vec2(az*2.+uTime*.001,d.y*3.1)).r*.7+texture2D(uNoise,vec2(az*5.-uTime*.0012,d.y*7.)).a*.3;
-     float m=smoothstep(.55,.70,cl)*smoothstep(.10,.18,y)*smoothstep(.55,.25,y)*(1.-uSoft);
-     c=mix(c,mix(vec3(.93,.78,.78),vec3(1.1,.80,.52),s),m*.8);
+     c=paintClouds(d,c,mix(vec3(1.06,.96,.96),vec3(1.35,.92,.56),s),mix(vec3(.52,.55,.78),vec3(.86,.56,.52),s),.95*(1.-uSoft));
      float sun=dot(d,normalize(vec3(uSun.x,uSun.y*.55,uSun.z)));c+=vec3(1.4,1.0,.55)*smoothstep(.9985,.9991,sun)+vec3(.55,.30,.10)*pow(max(sun,0.),40.);
      for(int i=0;i<2;i++){float f=float(i);
        float h=.045+f*-.014+.11*texture2D(uNoise,vec2(az*(2.+f*2.)+f*.37,.31+f*.4)).r*texture2D(uNoise,vec2(az*(3.+f)+.11,.7)).r*(2.2-f*.6);

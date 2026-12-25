@@ -1,5 +1,6 @@
 // The ground, the road, the flyover, the kerbs and the canal.
 import * as THREE from 'three';
+import { wetPatches } from '../../street.js';
 import { U } from '../../common.js';
 import { path, rules, FOUNTAIN, MONUMENT, FLYOVER, CANAL_Z, CANAL_X, BRIDGE, START } from './path.js';
 import { nearCuts } from '../../path.js';
@@ -56,6 +57,9 @@ function roadPicture() {
     let seed = 11; const r = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
     for (let i = 0; i < 1400; i++) { g.fillStyle = r() > 0.5 ? 'rgba(150,152,180,.25)' : 'rgba(8,8,18,.3)'; g.fillRect(r() * W, r() * H, 1.5 + r() * 2, 1.5 + r() * 2); }
     for (const x of [-3.4, -1.5, 1.5, 3.4]) { g.fillStyle = 'rgba(10,10,22,.22)'; g.fillRect(px(x - 0.5), 0, px(x + 0.5) - px(x - 0.5), H); }
+    wetPatches(g, W, H, 77, 'rgba(6,6,20,.42)', 'rgba(255,110,190,.20)');
+    wetPatches(g, W, H, 91, 'rgba(6,6,20,.20)', 'rgba(80,220,255,.20)');
+    g.fillStyle = '#f0b830'; for (const x of [-0.22, 0.08]) g.fillRect(px(x), 0, px(x + 0.14) - px(x), H);
     g.fillStyle = '#e9e9f2'; for (const x of [-2.1, 1.95]) g.fillRect(px(x), 20, px(x + 0.16) - px(x), H / 2 - 20);
     g.fillStyle = '#f0b830'; for (const x of [-5.55, 5.35]) g.fillRect(px(x), 0, px(x + 0.2) - px(x), H);
   }, true);

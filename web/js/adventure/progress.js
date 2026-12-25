@@ -1,6 +1,6 @@
 // What the player has earned and bought in Adventure. Stars only go up and unlock things; coins get spent.
 import { KART_STATS } from '../sim.js';
-import { CATALOG, GOODS } from './catalog.js';
+import { CATALOG, GOODS, EXTRAS } from './catalog.js';
 import { LEVELS } from './chapters.js';
 
 export const REWARD = {
@@ -64,7 +64,7 @@ export function createProgress(storage, levels = LEVELS) {
 
   function driverUnlocked(id) {
     const d = byId(CATALOG.drivers, id);
-    if (!d) return false;
+    if (!d) return EXTRAS.drivers.includes(id);
     if (!d.chapter) return totalStars() >= d.stars;
     const first = levels.find((l) => l.chapter === d.chapter);
     return !!first && isOpen(first.id);
@@ -111,7 +111,7 @@ export function createProgress(storage, levels = LEVELS) {
 
   function kartState(id) {
     const [kart] = matches(id, 'kart');
-    if (!kart) return 'locked';
+    if (!kart) return EXTRAS.karts.includes(id) ? 'owned' : 'locked';
     return has(kart) ? 'owned' : starsShort(kart) ? 'locked' : 'buyable';
   }
 

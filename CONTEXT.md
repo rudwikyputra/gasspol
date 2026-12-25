@@ -4,7 +4,7 @@ Satu konsep, satu nama, di layar, kode, dan obrolan.
 
 | Istilah | Di kode | Arti |
 |---|---|---|
-| Pembalap | `driver`, `DRIVERS` | Karakter yang menyetir: Nara, Bimo, Kelip, Rangga, Baut, Guri |
+| Pembalap | `driver`, `DRIVERS` | Karakter yang menyetir: Nara, Bimo, Kelip, Rangga, Baut, Guri, Komo, Uta |
 | Kart | `kart`, `KARTS` | Kancil, Badai, Ombak, Gerobak Turbo; beda kecepatan, tarikan, belok |
 | Racer | `racer` | Satu peserta balapan: pembalap + kart + posisi |
 | Balapan | `race` | 3 lap, 6 racer |

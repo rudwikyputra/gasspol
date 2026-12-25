@@ -9,6 +9,7 @@ import { Puffs } from './fx.js';
 import { makeRacer } from './racers.js';
 import { prepareRacer, lookRacer, resetLite } from './lite.js';
 import { drawCuts } from './cuts.js';
+import { hazardKit } from './hazards.js';
 import { makeTrail } from './trails.js';
 import { nearCuts } from './path.js';
 import { LANE } from './sim.js';
@@ -29,9 +30,9 @@ export const LEVELS = [
   { lite: 0, px: 1.60, msaa: 4, bloom: 1, mirror: 2, shadow: 1, trees: 1, reach: 1, snow: 1, lamps: 8, spray: 1, field: 400 },
 ];
 const Grade = {
-  uniforms: { tDiffuse: { value: null }, uT: { value: 0 }, uFade: { value: 1 }, uTint: { value: new THREE.Vector3(1, 1, 1) }, uFilm: { value: 1 }, uExposure: { value: 1.18 }, uBlur: { value: 0 }, uSun: { value: new THREE.Vector3(0.5, 0.5, 0) }, uWide: { value: 1.7 } },
+  uniforms: { tDiffuse: { value: null }, uT: { value: 0 }, uFade: { value: 1 }, uTint: { value: new THREE.Vector3(1, 1, 1) }, uFilm: { value: 1 }, uExposure: { value: 1.18 }, uBlur: { value: 0 }, uGlare: { value: new THREE.Vector3(1, 0.55, 0.22) }, uSun: { value: new THREE.Vector3(0.5, 0.5, 0) }, uWide: { value: 1.7 } },
   vertexShader: 'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-  fragmentShader: `varying vec2 vUv;uniform sampler2D tDiffuse;uniform float uT,uFade,uFilm,uExposure,uBlur,uWide;uniform vec3 uTint,uSun;
+  fragmentShader: `varying vec2 vUv;uniform sampler2D tDiffuse;uniform float uT,uFade,uFilm,uExposure,uBlur,uWide;uniform vec3 uTint,uSun,uGlare;
   vec3 aces(vec3 v){v=mat3(.59719,.07600,.02840,.35458,.90834,.13383,.04823,.01566,.83777)*v;vec3 a=v*(v+.0245786)-.000090537,b=v*(.983729*v+.4329510)+.238081;v=a/b;return clamp(mat3(1.60475,-.10208,-.00327,-.53108,1.10813,-.07276,-.07367,-.00605,1.07602)*v,0.,1.);}
   void main(){vec3 c=max(texture2D(tDiffuse,vUv).rgb,0.);vec2 q=vUv-.5;
    if(uBlur>.001){ // speed: the edges of the picture smear outwards, the middle and your own kart stay sharp
@@ -39,7 +40,7 @@ const Grade = {
     if(out_>0.){vec2 away=from*uBlur*.013*out_;float n=1.;
      for(int i=1;i<=5;i++){vec3 s=texture2D(tDiffuse,vUv-away*float(i)).rgb;if(isnan(s.r+s.g+s.b))continue;c+=clamp(s,vec3(0.),vec3(64.));n+=1.;}
      c/=n;}}
-   if(uSun.z>.001){vec2 d=(vUv-uSun.xy)*vec2(uWide,1.);c+=vec3(1.,.55,.22)*(uSun.z*.20*exp(-dot(d,d)*3.5));} // glare and haze round the low sun
+   if(uSun.z>.001){vec2 d=(vUv-uSun.xy)*vec2(uWide,1.);c+=uGlare*(uSun.z*.20*exp(-dot(d,d)*3.5));} // glare and haze round the low sun (or the moon)
    c*=1.-dot(q,q)*mix(.4,.75,uFilm);c=mix(clamp(c,0.,1.),aces(c*uExposure),uFilm);
    float l=dot(c,vec3(.2,.7,.1));c=mix(vec3(l),c,mix(1.,1.10,uFilm));c=mix(c,c*uTint,1.-l);
    c=mix(c*12.92,1.055*pow(max(c,1e-5),vec3(1./2.4))-.055,step(.0031308,c));
@@ -194,6 +195,7 @@ export async function createWorld(renderer, q = 'high', track, progress = () => 
   sun.castShadow = true; sun.shadow.mapSize.set(Q.shadow, Q.shadow);
   const items = itemKit(scene, track.rules.boxes, onTrack, S.itemLook);
   drawCuts(scene, track, onTrack);
+  const hazards = hazardKit(scene, onTrack, track.hazards?.kind);
   const cuts = track.rules.cuts || [], near = [0, 0];
   /* Where a kart is drawn: `ahead` metres further on than its spot, x to the right, `lift` above the ground.
      On a shortcut the lane is the road; far off the road the kart follows the ground. */
@@ -326,7 +328,7 @@ export async function createWorld(renderer, q = 'high', track, progress = () => 
 
   /* Picture chain: HDR scene, light bloom, then one grading pass. */
   const rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 0 }), comp = new EffectComposer(renderer, rt), bloom = new UnrealBloomPass(new THREE.Vector2(4, 4), ...S.bloom), grade = new ShaderPass(Grade);
-  grade.uniforms.uTint.value.set(...S.tint); grade.uniforms.uFilm.value = S.filmic === false ? 0 : 1; grade.uniforms.uExposure.value = S.exposure ?? 1.18;
+  grade.uniforms.uTint.value.set(...S.tint); if (S.cine?.glare) grade.uniforms.uGlare.value.set(...S.cine.glare); grade.uniforms.uFilm.value = S.filmic === false ? 0 : 1; grade.uniforms.uExposure.value = S.exposure ?? 1.18;
   comp.addPass(new RenderPass(scene, cam)); comp.addPass(bloom); comp.addPass(grade); grade.needsSwap = false; const bs = bloom.setSize.bind(bloom); bloom.setSize = (w, h) => bs(Math.ceil(w / 2), Math.ceil(h / 2));
   /* One broken number (NaN, which some desktop graphics chips produce) would be smeared over the whole
      screen by the glow and turn it black, so the glow leaves such pixels out. */
@@ -360,7 +362,7 @@ export async function createWorld(renderer, q = 'high', track, progress = () => 
       time += dt; U.uTime.value = time; if (dt) S.update(time, dt, rigs[0]?.cam.position);
       field.forEach((c, i) => { c.sim = race.racers[i]; });
       field.forEach((c, i) => pose(c, view[i], dt, race));
-      items.update(race, time);
+      items.update(race, time); hazards(race, time);
       if (rigs[0]) drawMode(race, field, field[rigs[0].i], time, dt, L.spray);
       if (dt) { for (const q2 of items.positions()) spray.emit(q2, v2.set((rnd() - 0.5) * 2, rnd(), (rnd() - 0.5) * 2), 0.6, [0.45, 0.6, 0.85], 0.4); for (const g of rigs) camera(g, race, view, dt); }
       spray.flush(); sparks.flush();

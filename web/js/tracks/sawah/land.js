@@ -1,5 +1,6 @@
 // The ground: rice terraces cut along contour lines, the river, the road, its verges and the two shortcuts.
 import * as THREE from 'three';
+import { wetPatches } from '../../street.js';
 import { U, clamp, lerp, smooth, noise, fbm, ridge } from '../../common.js';
 import { path, RIVER, WATER, SHORTCUTS, BRIDGE, START } from './path.js';
 import { color, mix, light, bake, tint, merge, solidMat, bothMat } from './paint.js';
@@ -149,7 +150,8 @@ function roadPicture() {
   for (let i = 0; i < 1500; i++) { g.fillStyle = r() > 0.5 ? 'rgba(196,182,160,.20)' : 'rgba(50,42,36,.18)'; g.beginPath(); g.ellipse(r() * W, r() * H, 0.6 + r() * 1.4, 0.5 + r() * 0.9, 0, 0, 7); g.fill(); }
   g.fillStyle = 'rgba(70,62,55,.18)'; for (let i = 0; i < 5; i++) g.fillRect(r() * W * 0.8, r() * H * 0.85, 16 + r() * 34, 12 + r() * 24);
   g.fillStyle = '#f2e6c4'; for (const x of [-5.4, 5.18]) g.fillRect(px(x), 0, px(x + 0.22) - px(x), H);
-  g.fillStyle = 'rgba(242,230,196,.85)'; g.fillRect(px(-0.1), 0, px(0.1) - px(-0.1), H * 0.45);
+  wetPatches(g, W, H, 57, 'rgba(30,38,52,.30)', 'rgba(220,235,255,.24)');
+  g.fillStyle = '#ffc52e'; for (const x of [-0.22, 0.08]) g.fillRect(px(x), 0, px(x + 0.14) - px(x), H);
   const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.wrapT = THREE.RepeatWrapping; tex.anisotropy = 8; return tex;
 }
 /* A ribbon along the whole road; section(s) gives [across, up] points for that spot. */

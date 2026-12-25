@@ -125,6 +125,30 @@ export function across(F, len, from, to) {
   return pts.map((p) => [+p.x.toFixed(1), +p.y.toFixed(2), +p.z.toFixed(1)]);
 }
 
+/** The stretch of road from `from` to `to` metres around s, as a range for rules.walls. */
+export const around = (len, s, from, to) => [(((s + from) % len) + len) % len, (((s + to) % len) + len) % len];
+
+/**
+ * Spreads `count` things over a lap, on alternating sides of the road, clear of the start, the speed pads,
+ * the crates, walled stretches, shortcut mouths and sharp bends. Returns [{s, x, sway, rate}].
+ */
+export function scatterHazards(rules, { count, sway = 0, rate = 0 }) {
+  const { len, start } = rules, wrap = (s) => ((s % len) + len) % len, gap = (a, b) => Math.min(wrap(a - b), wrap(b - a));
+  const walled = (s) => (rules.walls || []).some(([a, b]) => wrap(s - a) <= wrap(b - a));
+  const clear = (s) => gap(s, start) > 40 && !walled(s) && Math.abs(rules.sample(s).k) < 0.03
+    && rules.pads.every((p) => gap(s, p.s) > 16) && rules.boxes.every((b) => gap(s, b.s) > 14)
+    && (rules.cuts || []).every((c) => gap(s, c.from) > 28 && gap(s, c.to) > 14);
+  const out = [];
+  for (let i = 0; i < count; i++) {
+    for (let d = 0; d < len / count; d += 3) { // the nearest free spot after an even share of the lap
+      const s = wrap(start + ((i + 0.5) * len) / count + d);
+      if (!clear(s) || out.some((h) => gap(h.s, s) < 24)) continue;
+      out.push({ s, x: sway ? 0 : (out.length % 2 ? 1 : -1) * 2.2, sway, rate }); break;
+    }
+  }
+  return out;
+}
+
 /** Distance from a spot on the ground to the nearest shortcut, and how high the lane is there. */
 export function nearCuts(cuts, x, z, out = [1e9, 0]) {
   let m = 1e18, y = 0;

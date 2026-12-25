@@ -25,11 +25,11 @@ const $ = (id) => document.getElementById(id);
 const coarse = matchMedia('(pointer: coarse)').matches, still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const NAME = Object.fromEntries([...DRIVERS, ...ALL_KARTS].map((x) => [x.id, x.name]));
 const ABOUT = {
-  nara: 'Montir termuda di garasi ini.', bimo: 'Badak jawa yang paling kalem, sampai ada yang nyenggol.', kelip: 'Tarsius yang jarang tidur.', rangga: 'Rangkong yang sayang banget sama jaketnya.', baut: 'Robot rakitan dari penanak nasi dan TV bekas.', guri: 'Gurita dengan delapan lengan buat satu setir.',
+  nara: 'Montir termuda di garasi ini.', bimo: 'Badak jawa yang paling kalem, sampai ada yang nyenggol.', kelip: 'Tarsius yang jarang tidur.', rangga: 'Rangkong yang sayang banget sama jaketnya.', baut: 'Robot rakitan dari penanak nasi dan TV bekas.', guri: 'Gurita dengan delapan lengan buat satu setir.', komo: 'Komodo yang gigit garis finis duluan.', uta: 'Orangutan santai, tangannya panjang, remnya jarang.',
 };
 const COLOR = Object.fromEntries(DRIVERS.map((d) => [d.id, d.color]));
 let ITEM = {}, track = null; // the chosen track, and what its items are called
-function useTrack(id) { track = trackById(id); ITEM = { turbo: ['Turbo', '»'], joss: ITEM_NAMES.joss, ...track.items }; $('race').setAttribute('aria-label', 'Balapan kart di ' + track.name); setSore(track.look === 'sore'); stage?.setOutdoors(track.look === 'sore'); }
+function useTrack(id) { track = trackById(id); ITEM = { turbo: ['Turbo', '»'], joss: ITEM_NAMES.joss, ...track.items }; $('race').setAttribute('aria-label', 'Balapan kart di ' + track.name); setSore(track.look === 'sore', track.id); stage?.setOutdoors(track.look === 'sore'); }
 
 /* ---------- saved choices ---------- */
 const store = {
@@ -194,7 +194,9 @@ async function startRace() {
       field = [...rivals.slice(0, at), hero, ...rivals.slice(at)]; views = [at];
     } else {
       seedNow = (Math.random() * 1e9) | 0; diffNow = state.diff;
-      const others = DRIVERS.filter((d) => d.id !== state.driver).map((d) => ({ id: d.id, kart: d.kart, bot: true }));
+      // six on the grid: five of the others, a different five each time
+      const rest = DRIVERS.filter((d) => d.id !== state.driver), from = seedNow % rest.length;
+      const others = [...rest.slice(from), ...rest.slice(0, from)].slice(0, 5).map((d) => ({ id: d.id, kart: d.kart, bot: true }));
       const hero = { id: state.driver, kart: state.kart, bot: false, stats: career.statsFor(state.kart), look: career.look(state.driver, state.kart) };
       field = [...others.slice(0, 3), hero, ...others.slice(3)]; views = [3];
     }
@@ -314,6 +316,7 @@ function react(e) {
   else if (e.type === 'knock') { audio.sfx.knock(); world.bump(0.35, e.r); }
   else if (e.type === 'shortcut') { say('Jalan pintas!'); audio.sfx.shortcut(); }
   else if (e.type === 'bump') { audio.sfx.bump(); world.bump(Math.min(0.8, e.force), e.r); }
+  else if (e.type === 'rough') { say(track.hazards.word); audio.sfx.bump(); world.bump(0.7, e.r); }
   else if (e.type === 'finish') { say('FINIS!', true); if (race.racers[e.r].place <= 3) audio.sfx.win(); else audio.sfx.finish(); if (e.r === me && !split()) release(); }
 }
 const lapKey = () => (track.id === 'beku' ? 'lap-terbaik' : 'lap-terbaik:' + track.id);

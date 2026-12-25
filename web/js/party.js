@@ -86,7 +86,8 @@ export async function createHost({ onChange, onClosed, pick }) {
       const track = me.track, items = trackById(track).items;
       const used = new Set(humans.map((p) => p.driver)); if (mode === 'each') used.add(me.driver);
       const people = (mode === 'each' ? [{ id: me.driver, kart: me.kart, bot: false, name: me.name }] : []).concat(humans.map((p) => ({ id: p.driver, kart: p.kart, bot: false, name: p.name })));
-      const bots = DRIVER_LIST.filter((d) => !used.has(d.id)).slice(0, 6 - people.length).map((d) => ({ id: d.id, kart: me.kartOf(d.id), bot: true }));
+      const free = DRIVER_LIST.filter((d) => !used.has(d.id)), from = Math.abs(seed | 0) % Math.max(1, free.length); // a different crowd each race
+      const bots = [...free.slice(from), ...free.slice(0, from)].slice(0, 6 - people.length).map((d) => ({ id: d.id, kart: me.kartOf(d.id), bot: true }));
       const field = [...bots, ...people], first = bots.length, offset = mode === 'each' ? 1 : 0;
       humans.forEach((p, i) => { p.index = first + offset + i; p.queue = []; p.last = NO_INPUT; p.ack = 0; p.idle = 0; p.seenT = p.tc; p.seenI = p.ic; });
       racing = true; events = []; gone = []; back = []; tick = 0;

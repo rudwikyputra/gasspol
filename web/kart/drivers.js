@@ -1,4 +1,4 @@
-// drivers.js: the six original drivers. Everything is sculpted here in code; tweak numbers and reload.
+// drivers.js: the eight original drivers. Everything is sculpted here in code; tweak numbers and reload.
 import { cap, ell, box, cyl, tor, smile, line, cut, paint, both2 } from './sculpt.js';
 const { sin, cos, PI, abs } = Math;
 // grin: a crescent hole plus the row of upper teeth that sits inside it. open = lift
@@ -172,6 +172,57 @@ const guri = () => {
     springs, idle: (t) => { const w = sin(t * 1.2); return { hips: [w * .02, sin(t * 2.4) * .012, 0], hipsR: [0, w * .1, w * .04], chestR: [0, -w * .06, -w * .06], headR: [sin(t * 1.9) * .035, w * .08, -w * .09], handL: [.33 + w * .015, .46 + sin(t * 2.2) * .03, .13], handR: [-.33 + w * .015, .46 + sin(t * 2.2 + 2.2) * .03, .13], poleL: [.4, -1, -.1], poleR: [-.4, -1, -.1], handLR: [-.8, 0, sin(t * 2.2) * .4], handRR: [-.8, 0, sin(t * 2.2 + 2) * .4] }; } };
 };
 
+// ------------------------------------------------------------------ KOMO, Komodo dragon
+const komo = () => {
+  const J = { hips: [0, .42, 0], chest: [0, .56, 0], neck: [0, .78, .03], head: [0, .9, .07], sh: [.2, .745, 0], el: [.3, .575, -.02], wr: [.36, .4, .05], hj: [.11, .38, 0], kn: [.14, .23, .04], an: [.15, .085, 0] };
+  const S = '#6c7d45', D = '#465231', B = '#d6c98d', V = '#2f64b0', V2 = '#22477e', Y = '#ffc22e', P = '#3a3f55', T = [[0, .42, -.12], [0, .25, -.27], [0, .12, -.42], [0, .08, -.58], [0, .1, -.72]];
+  return { id: 'komo', name: 'Komo', bones: skeleton(J, [['jaw', 'head', [0, .92, .12]], ['tongue', 'head', [0, .925, .33]], ...T.slice(0, 4).map((p, i) => ['tail' + i, i ? 'tail' + (i - 1) : 'hips', p])]), sit: { y: .03, z: -.02, lean: -.08, chest: .08 }, toe: .28,
+    layers: [
+      { mat: 'hide', cell: .011, prims: [ell('head', [0, .995, .06], [.135, .112, .135], S, { k: .06 }), cap('head', [0, .985, .12], [0, .955, .34], .09, .056, S, { k: .06 }), ell('head', [0, .96, .345], [.062, .045, .05], S, { k: .03 }),
+        cap('head', [0, .905, .1], [0, .9, .3], .062, .038, B, { k: .025 }), cap('neck', [0, .72, .01], [0, .95, .06], .088, .082, S, { k: .07 }), paint(ell('neck', [0, .82, .12], [.07, .17, .07], B), .03),
+        both((s) => [cap('head', [s * .05, 1.075, .14], [s * .125, 1.06, .07], .033, .028, D, { k: .035 }), ell('head', [s * .095, .945, .1], [.05, .055, .075], S, { k: .05 }), cut(ell('head', [s * .034, .985, .385], [.016, .012, .022], '#22281a', { k: .008 }))]),
+        cut(line('head', [[-.1, .945, .14], [-.07, .928, .26], [0, .925, .375], [.07, .928, .26], [.1, .945, .14]], .011, .011, '#38232c', { k: .01 })),
+        [[.06, 1.085, .03], [-.08, 1.07, .01], [0, 1.105, .0], [.035, 1.06, .2], [-.045, 1.04, .25], [.1, 1.02, .05], [-.11, 1.0, .09]].map(([x, y, z]) => paint(ell('head', [x, y, z], [.022, .022, .03], D), .012))] },
+      { mat: 'hide', cell: .0115, prims: [ell('chest', [0, .64, .0], [.175, .165, .14], S, { k: .07 }), paint(ell('chest', [0, .62, .14], [.1, .17, .07], B), .03), ell('hips', [0, .46, -.01], [.15, .125, .13], S, { k: .07 }),
+        both((s, S_) => [cap('arm' + S_, [s * .19, .745, 0], [s * .298, .58, -.02], .066, .054, S, { k: .05 }), cap('fore' + S_, [s * .3, .575, -.02], [s * .355, .42, .042], .054, .056, S, { k: .035 }), hand(J, s, S_, .058, S, { n: 4, len: 1.15, r: .3, tip: '#e8e0b8', w: 1.15 })]),
+        line(['tail0', 'tail1', 'tail2', 'tail3', 'tail3'], T, .095, .016, S, { k: .05 }), [[0, .34, -.23], [0, .22, -.34], [0, .17, -.48], [0, .13, -.6]].map(([x, y, z], i) => paint(ell('tail' + i, [x, y + .05, z], [.07, .03, .035], D), .012))] },
+      { mat: 'gloss', cell: .0045, noOcc: 1, prims: [line('tongue', [[0, .928, .3], [0, .91, .4], [0, .885, .435]], .012, .008, '#d9486a', { k: .004 }), both((s) => cap('tongue', [0, .886, .433], [s * .03, .872, .475], .0075, .004, '#d9486a', { k: .004 }))] },
+      { mat: 'leather', cell: .0095, m: { roughness: .42, clearcoat: .35 }, prims: [ell('chest', [0, .65, .0], [.192, .162, .158], V, { k: .04 }), cut(ell('chest', [0, .77, .13], [.075, .12, .09], V2, { k: .012 })), cut(box('chest', [0, .47, 0], [.3, .035, .3], .01, V2, { k: .012 })),
+        both((s) => [cut(ell('chest', [s * .2, .71, 0], [.075, .08, .075], V2, { k: .012 })), paint(box('chest', [s * .085, .66, .1], [.018, .18, .12], .004, Y), .004)]), paint(box('chest', [0, .545, 0], [.25, .02, .2], .004, Y), .004)] },
+      { mat: 'cloth', cell: .0095, prims: [tor('neck', [0, .805, .035], .092, .03, '#e4572e', { rot: [.22, 0, 0], k: .02 }), ell('neck', [0, .762, .13], [.062, .06, .022], '#e4572e', { k: .03, rot: [-.35, 0, 0] })] },
+      { mat: 'cloth', cell: .0105, prims: [ell('hips', [0, .45, .0], [.158, .105, .135], P, { k: .04 }), both((s, S_) => [cap('leg' + S_, [s * .1, .4, 0], [s * .142, .23, .035], .088, .072, P, { k: .04 }), cap('shin' + S_, [s * .142, .23, .035], [s * .15, .13, .005], .072, .066, P, { k: .03 }), tor('shin' + S_, [s * .15, .125, .004], .056, .018, '#22253a', { k: .01 })])] },
+      { mat: 'gloss', cell: .01, m: { roughness: .6 }, prims: [both((s, S_) => [shoe(J, s, S_, .085, .165, Y, '#c98a10', '#fff6dc')])] },
+      { mat: 'rubber', cell: .01, prims: [both((s, S_) => soleOf(J, s, S_, .086, .165, '#f2ead4'))] },
+    ],
+    eyes: both((s) => ({ p: [s * .098, 1.038, .143], r: .04, yaw: .72, iris: '#b06a08', iris2: '#ffd23f', irisR: .9, pupil: .34, px: .42, py: 1.15, lid: '#56632f', open: .66, low: .7, tilt: -.16 })),
+    springs: [{ bones: ['tail0', 'tail1', 'tail2', 'tail3'], tip: T[4], k: 80, c: 6, anim: (t, i, m) => [(i === 0 ? -.3 * m : 0), sin(t * 1.5 - i * .8) * .16, 0] }, { bones: ['tongue'], tip: [0, .875, .47], k: 500, c: 30, anim: (t) => { const f = Math.max(0, sin(t * 1.1)) ** 30; return [f ? sin(t * 40) * .18 : 0, 0, 0]; } }],
+    idle: (t) => { const w = sin(t * .8), b = sin(t * 1.7); return { hips: [w * .018, -.01 + abs(w) * .004, 0], hipsR: [0, w * .06, w * .02], chestR: [b * .014, -w * .08, -w * .03], headR: [-.04 + b * .02, w * .14, sin(t * .47) * .07], handL: [.3, .5, .12], handR: [-.3, .5, .12], poleL: [1, -.1, -.5], poleR: [-1, -.1, -.5], handLR: [-.2, .4, -.2], handRR: [-.2, -.4, .2] }; } };
+};
+
+// ------------------------------------------------------------------ UTA, orangutan
+const uta = () => {
+  const J = { hips: [0, .38, 0], chest: [0, .5, 0], neck: [0, .7, 0], head: [0, .77, .01], sh: [.16, .675, 0], el: [.32, .535, -.02], wr: [.45, .385, .04], hj: [.085, .35, 0], kn: [.135, .22, .05], an: [.12, .075, 0] };
+  const F = '#c4551c', F2 = '#9c3f14', K = '#7d5143', K2 = '#c39078', C = '#5c3a30', G = '#2f9a62', G2 = '#1f6e46', Y = '#ffd23f';
+  const face = [ell('b', [0, .865, .12], [.115, .135, .09]), ell('b', [0, .8, .15], [.1, .075, .09])];
+  return { id: 'uta', name: 'Uta', bones: skeleton(J, []), sit: { y: .05, z: .02, lean: -.06, chest: .1 },
+    layers: [
+      { mat: 'fur', fur: .028, cell: .0095, bald: [...face, ...both((s) => ell('b', [s * .15, .86, .07], [.075, .13, .075]))], prims: [ell('head', [0, .9, -.015], [.15, .15, .13], F, { k: .05 }), cap('neck', [0, .66, 0], [0, .8, 0], .08, .08, F, { k: .05 }),
+        [[0, 1.05, .02, .04], [.035, 1.035, .03, .03], [-.04, 1.03, .025, .032]].map(([x, y, z, r]) => ell('head', [x, y, z], [r, r * 1.4, r], F2, { k: .03 }))] },
+      { mat: 'fur', fur: .04, cell: .0105, bald: [ell('b', [0, .57, .13], [.13, .17, .1])], prims: [ell('chest', [0, .575, .0], [.145, .14, .118], F, { k: .06 }), ell('hips', [0, .4, -.005], [.12, .11, .11], F, { k: .05 }),
+        both((s, S) => [cap('arm' + S, [s * .15, .675, 0], [s * .318, .538, -.02], .066, .052, F, { k: .04 }), cap('fore' + S, [s * .32, .535, -.02], [s * .445, .395, .034], .056, .04, F2, { k: .03 }), cap('leg' + S, [s * .085, .35, 0], [s * .133, .222, .048], .066, .05, F, { k: .04 }), cap('shin' + S, [s * .135, .22, .05], [s * .12, .1, .004], .05, .036, F, { k: .03 })])] },
+      { mat: 'skin', cell: .0065, prims: [ell('head', [0, .885, .085], [.092, .09, .06], K, { k: .03 }), ell('head', [0, .82, .12], [.09, .07, .075], K2, { k: .04 }), ell('head', [0, .79, .1], [.075, .045, .065], K2, { k: .03 }),
+        both((s) => [ell('head', [s * .112, .852, .066], [.058, .098, .032], K, { k: .045, rot: [0, s * .5, s * .2] }), paint(ell('head', [s * .15, .85, .08], [.035, .1, .06], C), .03), ell('head', [s * .04, .93, .122], [.042, .022, .028], C, { k: .02, rot: [0, 0, s * -.12] }), ell('head', [s * .165, .925, -.02], [.022, .034, .022], K, { k: .012 }), cut(ell('head', [s * .018, .846, .197], [.011, .009, .016], '#3a2018', { k: .006 }))]),
+        cut(line('head', [[-.062, .805, .168], [-.03, .786, .188], [0, .783, .193], [.03, .786, .188], [.062, .805, .168]], .0075, .0075, '#4a1f1c', { k: .006 }))] },
+      { mat: 'skin', cell: .0075, m: { roughness: .6 }, prims: [both((s, S) => [hand(J, s, S, .048, K, { n: 4, len: 1.55, r: .3, tip: C, w: 1.1 }), ell('foot' + S, [s * .125, .038, .05], [.046, .032, .085], K, { rot: [0, s * .28, 0] }), [-1, 0, 1].map((i) => cap('foot' + S, [s * (.14 + i * .028), .032, .11], [s * (.155 + i * .04), .024, .178], .018, .02, K, { k: .014 }))])] },
+      { mat: 'cloth', cell: .0085, prims: [ell('chest', [0, .575, .004], [.164, .152, .138], G, { k: .03 }), cut(ell('chest', [0, .72, .1], [.06, .1, .09], G2, { k: .012 })), both((s) => [cut(ell('chest', [s * .165, .66, 0], [.06, .08, .08], G2, { k: .012 })), paint(box('chest', [s * .07, .535, .12], [.038, .03, .06], .008, G2), .004)]), paint(box('chest', [0, .6, .14], [.008, .16, .08], .002, Y), .004)] },
+      { mat: 'cloth', cell: .0095, prims: [ell('hips', [0, .395, .0], [.132, .09, .122], '#6b4c34', { k: .04 }), both((s, S) => [cap('leg' + S, [s * .08, .36, 0], [s * .128, .245, .042], .08, .066, '#6b4c34', { k: .03 }), tor('leg' + S, [s * .128, .245, .042], .056, .016, '#4d3524', { rot: [-.35, 0, s * .35], k: .008 })])] },
+      { mat: 'paintjob', cell: .0075, m: { roughness: .4 }, prims: [ell('head', [0, 1.005, .0], [.158, .085, .15], Y, { k: .012 }), cut(box('head', [0, .91, 0], [.25, .08, .25], .01, Y, { k: .01 })), tor('head', [0, .99, .0], .148, .016, '#e8a200', { k: .008 }), ell('head', [0, .995, .13], [.075, .012, .055], '#e8a200', { k: .012, rot: [-.12, 0, 0] }), paint(box('head', [0, 1.08, 0], [.022, .08, .2], .002, '#fff6dc'), .004)] },
+    ],
+    eyes: both((s) => ({ p: [s * .042, .895, .128], r: .031, yaw: .22, iris: '#3a1c0c', iris2: '#8a4a1e', irisR: .85, pupil: .5, lid: '#6b453a', open: .85, low: .85, tilt: .06 })),
+    springs: [],
+    idle: (t) => { const w = sin(t * 1.1), a = sin(t * .55); return { hips: [a * .02, -.012 + abs(w) * .008, 0], hipsR: [0, a * .08, -a * .05], chestR: [.04, -a * .1, a * .06], headR: [.02 + w * .03, a * .16, -a * .1], handL: [.36 + a * .02, .2 + w * .006, .09], handR: [-.36 + a * .02, .2 - w * .006, .09], poleL: [1, .2, -.4], poleR: [-1, .2, -.4], handLR: [0, .4, -.1], handRR: [0, -.4, .1] }; } };
+};
+
 export const DRIVERS = [
   { id: 'nara', name: 'Nara', species: 'Montir', color: '#12949a', accent: '#ff7a2e', kart: 'kancil', make: nara },
   { id: 'bimo', name: 'Bimo', species: 'Badak jawa', color: '#c8372d', accent: '#e2a11f', kart: 'badai', make: bimo },
@@ -179,4 +230,6 @@ export const DRIVERS = [
   { id: 'rangga', name: 'Rangga', species: 'Rangkong', color: '#7d1730', accent: '#e3b04b', kart: 'ombak', make: rangga },
   { id: 'baut', name: 'Baut', species: 'Robot rakitan', color: '#5fb89a', accent: '#ff6b2c', kart: 'badai', make: baut },
   { id: 'guri', name: 'Guri', species: 'Gurita', color: '#ffc21c', accent: '#d23f72', kart: 'ombak', make: guri },
+  { id: 'komo', name: 'Komo', species: 'Komodo', color: '#2f64b0', accent: '#ffc22e', kart: 'pinisi', make: komo },
+  { id: 'uta', name: 'Uta', species: 'Orangutan', color: '#2f9a62', accent: '#ffd23f', kart: 'angkot', make: uta },
 ];

@@ -1,5 +1,6 @@
 // Evening sky, the smoke from the crater and the embers in the air.
 import * as THREE from 'three';
+import { CLOUD_GLSL } from '../../street.js';
 import { U, rng } from '../../common.js';
 import { SUN } from './paint.js';
 import { VOLCANO } from './path.js';
@@ -12,12 +13,11 @@ function dome(forEnv) {
     uniforms: { uTime: U.uTime, uNoise: U.uNoise, uSun: { value: SUN }, uHaze: { value: HAZE }, uSoft: { value: forEnv ? 1 : 0 } }, side: THREE.BackSide, depthWrite: false, fog: false,
     vertexShader: 'varying vec3 vD;void main(){vD=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
     fragmentShader: `varying vec3 vD;uniform float uTime,uSoft;uniform sampler2D uNoise;uniform vec3 uSun,uHaze;
+    ${CLOUD_GLSL}
     void main(){vec3 d=normalize(vD);float y=max(d.y,0.);
      float s=max(dot(normalize(vec3(d.x,0.,d.z)),normalize(vec3(uSun.x,0.,uSun.z))),0.);
      vec3 low=mix(uHaze,vec3(.95,.36,.10),s*s);vec3 c=mix(low,vec3(.34,.12,.24),smoothstep(.02,.22,y));c=mix(c,vec3(.035,.035,.13),smoothstep(.2,.75,y));
-     float cl=texture2D(uNoise,vec2(atan(d.x,-d.z)*.5+uTime*.001,d.y*2.6)).r*.7+texture2D(uNoise,vec2(atan(d.x,-d.z)*1.4-uTime*.0015,d.y*6.)).a*.3;
-     float m=smoothstep(.56,.66,cl)*smoothstep(.02,.09,y)*smoothstep(.5,.2,y)*(1.-uSoft);
-     c=mix(c,mix(vec3(.24,.09,.17),vec3(1.25,.55,.22),s*.8+.2*smoothstep(.62,.8,cl)),m*.85);
+     c=paintClouds(d,c,mix(vec3(.72,.34,.40),vec3(1.55,.70,.24),s),mix(vec3(.15,.06,.19),vec3(.42,.12,.16),s),.96*(1.-uSoft));
      float sun=dot(d,normalize(vec3(uSun.x,uSun.y*.45,uSun.z)));c+=vec3(1.6,.95,.4)*smoothstep(.9988,.9992,sun)+vec3(.8,.35,.10)*pow(max(sun,0.),60.);
      if(d.y<0.)c=mix(c,vec3(.12,.07,.07),smoothstep(0.,-.2,d.y));
      gl_FragColor=vec4(c,1.);
