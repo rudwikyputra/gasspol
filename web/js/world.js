@@ -9,6 +9,7 @@ import { Puffs } from './fx.js';
 import { makeRacer } from './racers.js';
 import { prepareRacer, lookRacer, resetLite } from './lite.js';
 import { drawCuts } from './cuts.js';
+import { makeTrail } from './trails.js';
 import { nearCuts } from './path.js';
 import { LANE } from './sim.js';
 
@@ -28,11 +29,17 @@ export const LEVELS = [
   { lite: 0, px: 1.60, msaa: 4, bloom: 1, mirror: 2, shadow: 1, trees: 1, reach: 1, snow: 1, lamps: 8, spray: 1, field: 400 },
 ];
 const Grade = {
-  uniforms: { tDiffuse: { value: null }, uT: { value: 0 }, uFade: { value: 1 }, uTint: { value: new THREE.Vector3(1, 1, 1) }, uFilm: { value: 1 }, uExposure: { value: 1.18 } },
+  uniforms: { tDiffuse: { value: null }, uT: { value: 0 }, uFade: { value: 1 }, uTint: { value: new THREE.Vector3(1, 1, 1) }, uFilm: { value: 1 }, uExposure: { value: 1.18 }, uBlur: { value: 0 }, uSun: { value: new THREE.Vector3(0.5, 0.5, 0) }, uWide: { value: 1.7 } },
   vertexShader: 'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-  fragmentShader: `varying vec2 vUv;uniform sampler2D tDiffuse;uniform float uT,uFade,uFilm,uExposure;uniform vec3 uTint;
+  fragmentShader: `varying vec2 vUv;uniform sampler2D tDiffuse;uniform float uT,uFade,uFilm,uExposure,uBlur,uWide;uniform vec3 uTint,uSun;
   vec3 aces(vec3 v){v=mat3(.59719,.07600,.02840,.35458,.90834,.13383,.04823,.01566,.83777)*v;vec3 a=v*(v+.0245786)-.000090537,b=v*(.983729*v+.4329510)+.238081;v=a/b;return clamp(mat3(1.60475,-.10208,-.00327,-.53108,1.10813,-.07276,-.07367,-.00605,1.07602)*v,0.,1.);}
   void main(){vec3 c=max(texture2D(tDiffuse,vUv).rgb,0.);vec2 q=vUv-.5;
+   if(uBlur>.001){ // speed: the edges of the picture smear outwards, the middle and your own kart stay sharp
+    vec2 from=vUv-vec2(.5,.47);float out_=smoothstep(.17,.62,length(from*vec2(1.2,1.)));
+    if(out_>0.){vec2 away=from*uBlur*.013*out_;float n=1.;
+     for(int i=1;i<=5;i++){vec3 s=texture2D(tDiffuse,vUv-away*float(i)).rgb;if(isnan(s.r+s.g+s.b))continue;c+=clamp(s,vec3(0.),vec3(64.));n+=1.;}
+     c/=n;}}
+   if(uSun.z>.001){vec2 d=(vUv-uSun.xy)*vec2(uWide,1.);c+=vec3(1.,.55,.22)*(uSun.z*.20*exp(-dot(d,d)*3.5));} // glare and haze round the low sun
    c*=1.-dot(q,q)*mix(.4,.75,uFilm);c=mix(clamp(c,0.,1.),aces(c*uExposure),uFilm);
    float l=dot(c,vec3(.2,.7,.1));c=mix(vec3(l),c,mix(1.,1.10,uFilm));c=mix(c,c*uTint,1.-l);
    c=mix(c*12.92,1.055*pow(max(c,1e-5),vec3(1./2.4))-.055,step(.0031308,c));
@@ -210,6 +217,8 @@ export async function createWorld(renderer, q = 'high', track, progress = () => 
 
   /* Karts are built once per driver and kart, then reused for the next race. */
   const cache = new Map(); let field = [], rigs = [];
+  const still = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const trails = [];
   async function setField(list, players, note = () => {}) {
     field.forEach((c) => scene.remove(c.r.group)); field = [];
     const humans = [].concat(players), main = humans[0];
@@ -218,9 +227,11 @@ export async function createWorld(renderer, q = 'high', track, progress = () => 
       note(0.62 + (0.34 * i) / list.length, 'Memanggil para pembalap'); await wait();
       let r = cache.get(key); if (!r) { r = prepareRacer(await makeRacer(i, { id, kart, look, full, snow: S.racer.snow })); r.aura = aura(); r.group.add(r.aura); cache.set(key, r); }
       lookRacer(r, !!L.lite); scene.add(r.group); field.push({ r, f: {}, k: 0, em: 0, sp: 0, eye: V(), lastYaw: 0 });
+      if (S.cine) { if (!trails[i]) { trails[i] = makeTrail(); scene.add(trails[i].mesh); } field[i].trail = trails[i]; }
     }
     // dressed-up racers that aren't in this race give their memory back
     for (const [key, r] of cache) if (key.includes('|{') && !field.some((c) => c.r === r)) { r.group.traverse((o) => { o.geometry?.dispose(); for (const m of [].concat(o.material || [])) m.dispose(); }); cache.delete(key); }
+    trails.forEach((t, i) => { if (i >= list.length) t.reset(); });
     rigs = humans.map((i, n) => ({ i, cam: n ? cam.clone() : cam, rect: null, yaw: 0, fresh: true, fade: 0, shake: 0, off: V(), tar: V() }));
     layout();
   }
@@ -233,7 +244,7 @@ export async function createWorld(renderer, q = 'high', track, progress = () => 
 
   const o1 = {}, o2 = {}, fwd = V(), off = V(), look = V();
   let time = 0;
-  function reset() { for (const g of rigs) { g.fresh = true; g.fade = 0; g.shake = 0; g.yaw = 0; } spray.b.fill(-99); sparks.b.fill(-99); spray.dirty = sparks.dirty = true; }
+  function reset() { for (const g of rigs) { g.fresh = true; g.fade = 0; g.shake = 0; g.yaw = 0; } spray.b.fill(-99); sparks.b.fill(-99); spray.dirty = sparks.dirty = true; trails.forEach((t) => t.reset()); }
 
   function pose(c, view, dt, race) {
     const { x, psi, yaw } = view, r = c.sim;
@@ -250,7 +261,12 @@ export async function createWorld(renderer, q = 'high', track, progress = () => 
     if ((r.finished !== null || (race.over?.win && !r.bot)) && !c.cheered) { c.cheered = true; c.r.driver.cheer(); }
     if (race.time < 0) c.cheered = false;
     c.r.update(dt, { k: c.k, drift: r.drift ? r.drift * 0.45 : 0, speed: r.v, t: time + r.index * 7, boost: Math.min(1, r.boost), lookAt: c.eye });
+    if (!c.r.group.visible) c.trail?.reset();
     if (!c.r.group.visible || dt <= 0) return;
+    if (c.trail) { // your own kart streaks when it is flat out, the others only while boosting
+      const own = rigs.some((g) => g.i === r.index), fast = own ? clamp((r.v - 20) / 8) * 0.55 : 0, boost = Math.min(1, r.boost * 1.6);
+      c.trail.update(dt, c.r.group, c.r.rear, Math.max(fast, boost), r.joss > 0 ? [1.5, 1.1, 0.2] : boost > 0.1 ? [1.9, 0.55, 0.30] : [1.2, 0.62, 0.55]);
+    }
 
     const L = LEVELS[level], mine = rigs.some((g) => g.i === r.index), slide = r.drift !== 0 || r.spin > 0;
     if (joss) { c.jp = (c.jp || 0) + dt * 70 * (mine ? 1 : 0.4) * L.spray; while (c.jp > 1) { c.jp--; tmp.set((rnd() - 0.5) * 2.2, 0.3 + rnd() * 1.4, -0.4 - rnd()).applyQuaternion(c.r.group.quaternion).add(f.p); v2.copy(f.t).multiplyScalar(r.v * 0.55).addScaledVector(f.u, 1 + rnd() * 3); sparks.emit(tmp, v2, 0.09 + rnd() * 0.07, rnd() > 0.5 ? [1.0, 0.75, 0.08] : [0.35, 1.0, 0.45], 0.3 + rnd() * 0.3); } }
@@ -297,6 +313,15 @@ export async function createWorld(renderer, q = 'high', track, progress = () => 
   function layout() {
     const [w, h] = size, n = rigs.length || 1, cols = n === 1 ? 1 : n === 2 ? (w / h > 1.2 ? 2 : 1) : 2, rows = n === 1 ? 1 : n === 2 ? 2 / cols : 2;
     rigs.forEach((g, i) => { g.rect = { x: (i % cols) * (w / cols), y: Math.floor(i / cols) * (h / rows), w: w / cols, h: h / rows }; g.cam.aspect = g.rect.w / g.rect.h; g.cam.updateProjectionMatrix(); });
+  }
+
+  /* Speed blur and sun glare for the full picture of a track that asks for them. */
+  function cinema() {
+    const c = field[rigs[0].i]?.sim, lens = rigs[0].cam, U2 = grade.uniforms;
+    U2.uBlur.value = c && !still ? clamp((c.v - 17) / 11) * 0.65 + Math.min(1, c.boost) * 0.9 : 0;
+    U2.uWide.value = lens.aspect;
+    lens.getWorldDirection(sf); const facing = smooth(0.1, 0.6, sf.dot(sunDir));
+    sf.copy(lens.position).addScaledVector(sunDir, 1000).project(lens); U2.uSun.value.set(sf.x * 0.5 + 0.5, sf.y * 0.5 + 0.5, facing);
   }
 
   /* Picture chain: HDR scene, light bloom, then one grading pass. */
@@ -351,7 +376,9 @@ export async function createWorld(renderer, q = 'high', track, progress = () => 
       const split = rigs.length > 1;
       if (!split) { const due = tick >= cullAt; if (due) cullAt = tick + 6; frame(rigs[0], due); }
       if (!L.lite) {
-        grade.uniforms.uT.value = time % 7; grade.uniforms.uFade.value = rigs[0].fade; comp.render();
+        grade.uniforms.uT.value = time % 7; grade.uniforms.uFade.value = rigs[0].fade;
+        if (S.cine) cinema();
+        comp.render();
         // looking costs a little, so: often at first and while in doubt, then every few seconds
         if (rigs[0].fade >= 1 && ++shown % (shown < 90 || dark ? 20 : 300) === 0) {
           dark = black() ? dark + 1 : 0;

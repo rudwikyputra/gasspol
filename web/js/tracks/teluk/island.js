@@ -1,7 +1,7 @@
 // The island's ground, grown out of the road: beach, cliffs, the terraced hill and the lagoon.
 import * as THREE from 'three';
 import { rng } from '../../common.js';
-import track_, { path, LAGOON } from './track.js';
+import track_, { path, LAGOON, START, TOWN } from './track.js';
 import { nearCuts } from '../../path.js';
 
 export { rng };
@@ -38,13 +38,15 @@ export function buildGround(track) {
     const s = S[bi], d = Math.sqrt(bd), lat = (x - s.p.x) * s.r.x + (z - s.p.z) * s.r.z, inn = inside(x, z);
     const yr = s.p.y + THREE.MathUtils.clamp(lat, -7.7, 7.7) * s.bank - .16; let h, tq = 0;
     const n1 = noise(x * .06 + 7, z * .06), n2 = noise(x * .19, z * .19 + 4);
+    // where the beach street runs the ground stays level for the houses and the wall
+    const along = ((bi / N * track.L - START + track.L * 1.5) % track.L) - track.L / 2, town = smooth(TOWN[0] - 10, TOWN[0], along) * (1 - smooth(TOWN[1], TOWN[1] + 10, along));
     if (inn) {
       const raw = hillRaw(x, z);
       const st = 3.0, q = raw / st, fl = Math.floor(q), fr = q - fl, terr = (fl + smooth(.58, .94, fr)) * st + .25; tq = raw > 5 ? smooth(21.5, 25, d) : 0;
       const hill = raw > 5 ? terr : raw;
-      h = lerp(yr + (n2 - .4) * 1.0 * smooth(6.7, 11.7, d), hill, smooth(9.7, 24, d));
+      h = lerp(yr + (n2 - .4) * 1.0 * smooth(6.7, 11.7, d) * (1 - town), hill, smooth(lerp(9.7, 18, town), lerp(24, 33, town), d)); tq *= 1 - town * (1 - smooth(20, 30, d));
     } else {
-      const cliff = smooth(4, 9, s.p.y), wd = lerp(17 + 14 * n1, 6 + 5 * n1, cliff), e = smooth(8.3, 8.3 + wd, d - 2.5 * n2);
+      const cliff = smooth(4, 9, s.p.y), wd = lerp(17 + 14 * n1, 6 + 5 * n1, cliff), e = smooth(lerp(8.3, 10.2, town), lerp(8.3, 10.2, town) + wd, d - 2.5 * n2 * (1 - town));
       h = lerp(yr + (n2 - .3) * .8 * smooth(6.7, 10.7, d), -5.5, e);
     }
     const ld = Math.hypot(x - LAGOON.x, z - LAGOON.z); h = lerp(h, -3.4 + n2 * .8, smooth(LAGOON.r, LAGOON.r - 9, ld + 5 * (n2 - .5)));
