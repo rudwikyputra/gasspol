@@ -132,14 +132,14 @@ test('signed tokens expire and cannot be changed or used for something else', as
 });
 
 test('voucher codes live on the server: a good one tells what it opens, without any login', async () => {
-  const env = { ALLOWED_ORIGINS: GAME, ACCOUNTS: fakeAccounts(), VOUCHERS: 'WIK-LEBARAN=driver:uta, track:hutan; abcdefg=semua\nSEMUANYA1=semua;broken;=kart:becak;KOSONG99=hat:x' };
+  const env = { ALLOWED_ORIGINS: GAME, ACCOUNTS: fakeAccounts(), VOUCHERS: 'UJI-COBA-SATU=driver:uta, track:hutan; abcdefg=semua\nSEMUANYA1=semua;broken;=kart:becak;KOSONG99=hat:x' };
   assert.deepEqual(await (await call(env, '/auth/config')).json(), { login: false, voucher: true });
-  const good = await call(env, '/voucher', { method: 'POST', body: { code: ' wik lebaran ' } });
+  const good = await call(env, '/voucher', { method: 'POST', body: { code: ' uji coba satu ' } });
   assert.deepEqual(await good.json(), { grants: ['driver:uta', 'track:hutan'] });
   assert.equal((await call(env, '/voucher', { method: 'POST', body: { code: 'abcdefg' } })).status, 404, 'too short to count');
   assert.equal((await call(env, '/voucher', { method: 'POST', body: { code: 'salah-banget' } })).status, 404);
   assert.equal((await call(env, '/voucher', { method: 'POST', body: { code: 'SEMUANYA1' }, origin: 'https://evil.test' })).status, 403);
-  assert.deepEqual([...readVouchers(env.VOUCHERS).keys()], ['WIKLEBARAN', 'SEMUANYA1']);
+  assert.deepEqual([...readVouchers(env.VOUCHERS).keys()], ['UJICOBASATU', 'SEMUANYA1']);
 });
 
 test('guessing is slowed down: ten tries, then wait, even with the right code', async () => {
