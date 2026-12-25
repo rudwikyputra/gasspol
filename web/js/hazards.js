@@ -13,6 +13,7 @@ function part(geo, hex, x = 0, y = 0, z = 0, sx = 1, sy = 1, sz = 1, rx = 0, ry 
 }
 const box = () => new THREE.BoxGeometry(1, 1, 1), rock = () => new THREE.IcosahedronGeometry(1, 0), egg = () => new THREE.SphereGeometry(1, 10, 8), cone = () => new THREE.ConeGeometry(1, 1, 6);
 const KINDS = {
+  kayu: () => [part(new THREE.CylinderGeometry(0.34, 0.4, 2.0, 8), '#7a5230', 0, 0.36, 0, 1, 1, 1, 0, 0, Math.PI / 2), ...[-1.02, 1.02].map((x) => part(new THREE.CylinderGeometry(0.3, 0.3, 0.06, 8), '#e8bc7a', x, 0.36, 0, 1, 1, 1, 0, 0, Math.PI / 2)), part(rock(), '#5f8a34', -0.3, 0.66, 0.05, 0.42, 0.14, 0.3), part(new THREE.CylinderGeometry(0.09, 0.12, 0.6, 6), '#6c4428', 0.45, 0.72, 0, 1, 1, 1, 0, 0, -0.5)],
   es: () => [part(rock(), '#bfe6ff', 0, 0.35, 0, 0.8, 0.55, 0.7), part(cone(), '#e8f7ff', 0.3, 0.75, 0.1, 0.3, 1.0, 0.3, 0, 0, -0.35), part(cone(), '#9fd4f5', -0.4, 0.65, -0.1, 0.26, 0.8, 0.26, 0, 0, 0.4), part(egg(), '#ffffff', 0, 0.08, 0, 1.1, 0.16, 0.95)],
   batu: () => [part(rock(), '#6a585c', 0, 0.42, 0, 0.82, 0.62, 0.75), part(rock(), '#857074', 0.55, 0.22, 0.3, 0.42, 0.32, 0.4), part(rock(), '#4c3c42', -0.6, 0.2, -0.2, 0.36, 0.3, 0.36), part(box(), '#ff8a2a', 0, 0.62, 0.4, 0.5, 0.07, 0.4, 0, 0.5, 0.3)],
   kerucut: () => [part(box(), '#ffffff', 0, 0.55, 0, 1.9, 0.42, 0.22), ...[-0.62, 0, 0.62].map((x) => part(box(), '#ff5a2a', x, 0.55, 0, 0.3, 0.44, 0.24)), ...[-0.8, 0.8].map((x) => part(box(), '#2c2a3a', x, 0.22, 0, 0.16, 0.44, 0.6)), part(egg(), '#ffd23f', 0.8, 0.92, 0, 0.14, 0.14, 0.14), part(egg(), '#ffd23f', -0.8, 0.92, 0, 0.14, 0.14, 0.14)],

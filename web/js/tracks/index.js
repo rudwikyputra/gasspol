@@ -7,8 +7,9 @@ import teluk from './teluk/track.js';
 import merapi from './merapi/track.js';
 import sawah from './sawah/track.js';
 import jakarta from './jakarta/track.js';
+import hutan from './hutan/track.js';
 
-export const TRACKS = [beku, teluk, merapi, sawah, jakarta];
+export const TRACKS = [beku, teluk, merapi, sawah, jakarta, hutan];
 // shortcuts are written as points; the race needs them measured against their road
 for (const t of TRACKS) t.rules.cuts = (t.shortcuts || []).map((c) => makeCut(c.points, t.F, t.rules.len, c.ground));
 // and what lies on the road, from the few numbers each track gives

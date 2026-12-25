@@ -66,7 +66,16 @@ export const SONGS = {
     bass: 'r . . r . . o . r . . f . . o .',
     drums: { kick: 'x...x...x...x...', snare: '....x.......x...', kendang: '..x...k...x.x.k.', hat: '..x...x...x...x.' },
   },
+  hutan: {
+    // Hutan Kalimantan: a plucked five-note tune over hand drums, unhurried but moving
+    bpm: 118, root: 50, scale: SLENDRO, lead: 'marimba', pad: true,
+    A: { chords: [0, 3, 1, 4], melody: [
+      '5 . . 7 . 8 . . 10 . 8 . 7 . . .', '8 . . 7 . 5 . . 3 . 5 . . . . .', '5 . . 7 . 8 . . 10 . 12 . 10 . . .', '9 . 8 . 7 . . . 5 . . . . . . .'] },
+    B: { chords: [3, 4, 2, 0], melody: [
+      '10 . 10 . 12 . 10 . 8 . . . 7 . . .', '11 . 11 . 13 . 11 . 9 . . . 8 . . .', '9 . . 12 . . 9 . 7 . . 9 . . 7 .', '5 . . . 8 . 7 . 5 . . . . . . .'] },
+    bass: 'r . . r . . f . r . . o . . f .',
+    drums: { kick: 'x.....x.x.......', hat: '..x..x....x..x..' },
+  },
 };
-
 export const FORM = ['A', 'A', 'B', 'A'];
 export const songFor = (id) => (SONGS[id] ? id : 'beku');
