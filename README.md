@@ -1,6 +1,6 @@
 # Gasspol
 
-Game balap kart 3D di browser: enam lintasan (Puncak Beku, Teluk Layang, Lereng Merapi, Sawah Terasering, Jakarta Malam, Hutan Kalimantan), 8 pembalap, 6 kart, lawan bot atau bareng teman.
+Game balap kart 3D di browser: tujuh lintasan (Puncak Beku, Teluk Layang, Lereng Merapi, Sawah Terasering, Jakarta Malam, Hutan Kalimantan, Savana Sumba), 8 pembalap, 6 kart, lawan bot atau bareng teman.
 
 ```bash
 npm install     # sekali saja
