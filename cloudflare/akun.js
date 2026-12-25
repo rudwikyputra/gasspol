@@ -40,7 +40,7 @@ export const isAccountPath = (path) => path === '/akun' || path === '/voucher' |
 
 /* ---------- voucher codes ---------- */
 // The owner keeps them in the VOUCHERS secret, never in the repo: "CODE=driver:uta,track:hutan; OTHERCODE=semua"
-const TRIES = 10, TRY_WINDOW = 10 * 60 * 1000, MIN_CODE = 6;
+const TRIES = 10, TRY_WINDOW = 10 * 60 * 1000, MIN_CODE = 8;
 export const voucherReady = (env) => !!(env.VOUCHERS && env.ACCOUNTS);
 const tidy = (code) => String(code).toUpperCase().replace(/[\s-]/g, '');
 export function readVouchers(text) {
@@ -51,6 +51,13 @@ export function readVouchers(text) {
     if (at > 0 && code.length >= MIN_CODE && things.length) all.set(code, things);
   }
   return all;
+}
+
+/** Who is trying: an IPv4 address, or the /64 network of an IPv6 one (one home gets a whole /64 of addresses). */
+export function network(ip) {
+  if (!ip.includes(':')) return ip;
+  const [head, tail] = ip.split('::'), a = head ? head.split(':') : [], b = tail ? tail.split(':') : [];
+  return [...a, ...Array(tail === undefined ? 0 : Math.max(0, 8 - a.length - b.length)).fill('0'), ...b].slice(0, 4).map((g) => g.replace(/^0+(?=.)/, '').toLowerCase()).join(':');
 }
 
 /** The game page we may send the player back to: on one of our own origins, without query or fragment. */
@@ -125,7 +132,7 @@ export async function handleAccount(request, env, send = (...a) => fetch(...a)) 
   if (path === '/voucher' && method === 'POST') {
     if (!voucherReady(env)) return reply(503, { error: 'setup' });
     // codes can be guessed by trying, so each address only gets a few tries
-    const gate = await ask(env, 'coba:' + (await sha(request.headers.get('CF-Connecting-IP') || '')), 'try');
+    const gate = await ask(env, 'coba:' + (await sha(network(request.headers.get('CF-Connecting-IP') || ''))), 'try');
     if (gate.status !== 200) return reply(429, { error: 'many' });
     const sent = await readJson(request);
     if (sent.tooBig) return reply(413, { error: 'big' });
@@ -160,15 +167,20 @@ const isId = (v) => typeof v === 'string' && /^[A-Za-z0-9_-]{16,40}$/.test(v);
 export const cleanName = (n) => (typeof n === 'string' ? [...n.replace(/\p{C}/gu, '').trim()].slice(0, MAX_NAME).join('') : '');
 
 export class Account {
-  constructor(ctx) { this.storage = ctx.storage; this.tries = []; }
+  constructor(ctx) { this.storage = ctx.storage; }
+
+  // only the counters of voucher tries set an alarm: they are thrown away when the window is over
+  async alarm() { await this.storage.deleteAll(); }
 
   async fetch(url, init) {
     const request = new Request(url, init), op = new URL(request.url).pathname.slice(1), data = await request.json();
     const json = (body, status = 200) => new Response(JSON.stringify(body), { status });
-    if (op === 'try') { // counted in memory only, nothing about the address is stored
-      this.tries = this.tries.filter((t) => Date.now() - t < TRY_WINDOW);
-      if (this.tries.length >= TRIES) return json({ error: 'many' }, 429);
-      this.tries.push(Date.now()); return json({});
+    if (op === 'try') { // a count per network, kept for ten minutes at most
+      const tries = ((await this.storage.get('tries')) || []).filter((t) => Date.now() - t < TRY_WINDOW);
+      if (tries.length >= TRIES) return json({ error: 'many' }, 429);
+      await this.storage.put('tries', [...tries, Date.now()]);
+      await this.storage.setAlarm(Date.now() + TRY_WINDOW);
+      return json({});
     }
     let me = await this.storage.get('me');
     if (op === 'create') {

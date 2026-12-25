@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { handleAccount, Account, seal, open, readVouchers, MAX_BYTES } from '../cloudflare/akun.js';
+import { handleAccount, Account, seal, open, readVouchers, network, MAX_BYTES } from '../cloudflare/akun.js';
 
 const GAME = 'https://game.test', API = 'https://api.test';
 
@@ -12,7 +12,7 @@ function fakeAccounts() {
     get(name) {
       if (!all.has(name)) {
         const data = new Map();
-        const storage = { get: async (k) => structuredClone(data.get(k)), put: async (k, v) => void data.set(k, structuredClone(v)), deleteAll: async () => data.clear() };
+        const storage = { get: async (k) => structuredClone(data.get(k)), put: async (k, v) => void data.set(k, structuredClone(v)), deleteAll: async () => data.clear(), setAlarm: async () => {} };
         all.set(name, { object: new Account({ storage }), data });
       }
       return all.get(name).object;
@@ -132,11 +132,11 @@ test('signed tokens expire and cannot be changed or used for something else', as
 });
 
 test('voucher codes live on the server: a good one tells what it opens, without any login', async () => {
-  const env = { ALLOWED_ORIGINS: GAME, ACCOUNTS: fakeAccounts(), VOUCHERS: 'WIK-LEBARAN=driver:uta, track:hutan; abc=semua\nSEMUANYA1=semua;broken;=kart:becak;KOSONG99=hat:x' };
+  const env = { ALLOWED_ORIGINS: GAME, ACCOUNTS: fakeAccounts(), VOUCHERS: 'WIK-LEBARAN=driver:uta, track:hutan; abcdefg=semua\nSEMUANYA1=semua;broken;=kart:becak;KOSONG99=hat:x' };
   assert.deepEqual(await (await call(env, '/auth/config')).json(), { login: false, voucher: true });
   const good = await call(env, '/voucher', { method: 'POST', body: { code: ' wik lebaran ' } });
   assert.deepEqual(await good.json(), { grants: ['driver:uta', 'track:hutan'] });
-  assert.equal((await call(env, '/voucher', { method: 'POST', body: { code: 'abc' } })).status, 404, 'too short to count');
+  assert.equal((await call(env, '/voucher', { method: 'POST', body: { code: 'abcdefg' } })).status, 404, 'too short to count');
   assert.equal((await call(env, '/voucher', { method: 'POST', body: { code: 'salah-banget' } })).status, 404);
   assert.equal((await call(env, '/voucher', { method: 'POST', body: { code: 'SEMUANYA1' }, origin: 'https://evil.test' })).status, 403);
   assert.deepEqual([...readVouchers(env.VOUCHERS).keys()], ['WIKLEBARAN', 'SEMUANYA1']);
@@ -146,5 +146,15 @@ test('guessing is slowed down: ten tries, then wait, even with the right code', 
   const env = { ALLOWED_ORIGINS: GAME, ACCOUNTS: fakeAccounts(), VOUCHERS: 'BENAR123=semua' };
   for (let i = 0; i < 10; i++) assert.equal((await call(env, '/voucher', { method: 'POST', body: { code: 'tebak' + i + 'xyz' } })).status, 404);
   assert.equal((await call(env, '/voucher', { method: 'POST', body: { code: 'BENAR123' } })).status, 429);
-  assert.equal([...env.ACCOUNTS.all.values()][0].data.size, 0, 'nothing about the address is stored');
+  const gate = [...env.ACCOUNTS.all.values()][0];
+  assert.deepEqual([...gate.data.keys()], ['tries']);
+  await gate.object.alarm();
+  assert.equal(gate.data.size, 0, 'the count goes when the window is over');
+});
+
+test('one home network counts as one guesser, however many IPv6 addresses it uses', () => {
+  assert.equal(network('2001:db8:1:2:aaaa:bbbb:cccc:dddd'), network('2001:0db8:0001:0002::1'));
+  assert.equal(network('2001:db8::1'), '2001:db8:0:0');
+  assert.notEqual(network('2001:db8:1:3::1'), network('2001:db8:1:2::1'));
+  assert.equal(network('203.0.113.7'), '203.0.113.7');
 });

@@ -15,8 +15,8 @@ KODEPERTAMA=driver:uta,track:hutan; KODEKEDUA=semua
 
 (Itu cuma contoh bentuk. Jangan pakai contohnya sebagai kode beneran.)
 
-- Kode minimal 6 huruf atau angka. Huruf besar kecil, spasi, dan tanda minus tidak dibedakan.
-- Bikin kode yang susah ditebak, misalnya 10 karakter acak.
+- Kode minimal 8 huruf atau angka (yang lebih pendek diabaikan). Huruf besar kecil, spasi, dan tanda minus tidak dibedakan.
+- Bikin kode yang susah ditebak, misalnya 10 karakter acak. Satu jaringan internet cuma dapat 10 kali coba tiap 10 menit.
 - Satu kode bisa dipakai siapa saja, berkali-kali. Untuk mematikan, hapus dari secret.
 
 ## Isi yang bisa dibuka

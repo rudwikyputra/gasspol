@@ -163,8 +163,15 @@ test('coins buy a driver or a map early; vouchers open them for nothing and only
   assert.equal(p.coins(), coins - 1500);
   assert.ok(!p.owns('mahkota', 'hat'), 'vouchers open karts, drivers and maps only');
   assert.deepEqual(p.grant(['track:hutan']), []);
+  assert.equal(p.grant(['driver:utaa']), null);
   assert.ok(createProgress(s).trackUnlocked('hutan'));
   p.grant(['semua']);
   for (const id of ['komo', 'rangga', 'baut']) assert.ok(p.driverUnlocked(id), id);
   assert.equal(p.kartState('pinisi'), 'owned');
+});
+
+test('a kart bought early is not announced again when its chapter opens', () => {
+  const { p } = make(); play(p, 39);
+  assert.ok(p.buy('angkot', 'kart').ok);
+  assert.ok(!p.record(LEVELS[39], pass(3)).unlocked.some((u) => u.id === 'angkot'));
 });

@@ -82,17 +82,18 @@ export function createProgress(storage, levels = LEVELS) {
   const available = () => [
     ...CATALOG.drivers.filter((d) => driverUnlocked(d.id)).map(({ id, name }) => ({ type: 'driver', id, name })),
     ...CATALOG.tracks.filter((t) => trackUnlocked(t.id)).map(({ id, name }) => ({ type: 'track', id, name })),
-    ...CATALOG.karts.filter((k) => opened(k.chapter)).map(({ id, name }) => ({ type: 'gift', id, name })),
+    ...CATALOG.karts.filter((k) => opened(k.chapter) && !state.owned.includes('kart:' + k.id)).map(({ id, name }) => ({ type: 'gift', id, name })),
     ...GOODS.filter((g) => !['driver', 'track'].includes(g.slot) && !starsShort(g)).map(({ id, name, slot }) => ({ type: slot === 'kart' ? 'kart' : 'item', id, name, slot })),
   ];
 
   /**
    * Opens things without paying (a voucher code). keys: 'kart:…', 'driver:…', 'track:…' or 'semua' for all of them.
-   * Returns the names of what is new.
+   * Returns the names of what is new, or null when nothing in the list is a thing this game has.
    */
   function grant(keys) {
     const all = Array.isArray(keys) && keys.includes('semua');
     const wanted = GOODS.filter((g) => ['kart', 'driver', 'track'].includes(g.slot) && (all || keys?.includes?.(goodKey(g))));
+    if (!wanted.length) return null;
     const open = (g) => (g.slot === 'driver' ? driverUnlocked(g.id) : g.slot === 'track' ? trackUnlocked(g.id) : has(g));
     const fresh = wanted.filter((g) => !open(g));
     // everything named is noted as owned, also what is open already, so a fresh start of the story keeps it

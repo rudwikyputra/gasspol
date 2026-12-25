@@ -596,7 +596,7 @@ function openShop(fromMap) {
 }
 function closeShop() {
   previewNo++; $('select').classList.remove('shopping'); renderTiles();
-  if (career.kartState(state.kart) !== 'owned') state.kart = 'kancil';
+  if (!together() && career.kartState(state.kart) !== 'owned') state.kart = 'kancil';
   if (stage) { stage.setDriver(state.driver); stage.setKart(state.kart); stage.setView('badan'); stage.setLook(career.look(state.driver, state.kart)); }
   sizeGarage(); showPick();
   if (shopFromMap) openMap();
@@ -695,9 +695,11 @@ function disarm() { armed = null; $('keluar').textContent = 'Keluar'; $('hapus')
 /* stars, coins and things from another device: the garage must show them */
 async function progressArrived() {
   if (joining || screen !== 'garage' || !stage || shop.open) return;
-  if (!career.driverUnlocked(state.driver)) state.driver = 'nara';
-  if (career.kartState(state.kart) !== 'owned') state.kart = 'kancil';
-  if (!career.trackUnlocked(state.track)) { state.track = TRACKS[0].id; useTrack(state.track); }
+  if (!together()) { // with friends in the room everything is open, so their host keeps the picks
+    if (!career.driverUnlocked(state.driver)) state.driver = 'nara';
+    if (career.kartState(state.kart) !== 'owned') state.kart = 'kancil';
+    if (!career.trackUnlocked(state.track)) { state.track = TRACKS[0].id; useTrack(state.track); }
+  }
   renderTiles(); showPick();
   for (const { id } of [...rowKarts(), { id: state.driver }]) await ensureModel(id);
   if (screen !== 'garage' || shop.open) return;
@@ -734,6 +736,7 @@ async function useVoucher() {
   $('pakai').disabled = false;
   if (why) { $('kode-status').textContent = VOUCHER[why]; return; }
   const names = career.grant(grants);
+  if (!names) { $('kode-status').textContent = 'Kodenya benar, tapi isinya nggak dikenali. Kabarin pembuat game.'; return; }
   $('kode').value = ''; $('kode-status').textContent = names.length ? `Kebuka: ${names.join(', ')}.` : 'Isi kode ini udah kebuka semua.';
   progressArrived();
 }
