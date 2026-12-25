@@ -29,7 +29,7 @@ const ABOUT = {
 };
 const COLOR = Object.fromEntries(DRIVERS.map((d) => [d.id, d.color]));
 let ITEM = {}, track = null; // the chosen track, and what its items are called
-function useTrack(id) { track = trackById(id); ITEM = { turbo: ['Turbo', '»'], joss: ITEM_NAMES.joss, ...track.items }; $('race').setAttribute('aria-label', 'Balapan kart di ' + track.name); setSore(track.look === 'sore'); stage?.setOutdoors(track.look === 'sore'); }
+function useTrack(id) { track = trackById(id); ITEM = { turbo: ['Turbo', '»'], joss: ITEM_NAMES.joss, ...track.items }; $('race').setAttribute('aria-label', 'Balapan kart di ' + track.name); setSore(track.look === 'sore', track.id); stage?.setOutdoors(track.look === 'sore'); }
 
 /* ---------- saved choices ---------- */
 const store = {

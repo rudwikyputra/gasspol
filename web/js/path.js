@@ -125,6 +125,9 @@ export function across(F, len, from, to) {
   return pts.map((p) => [+p.x.toFixed(1), +p.y.toFixed(2), +p.z.toFixed(1)]);
 }
 
+/** The stretch of road from `from` to `to` metres around s, as a range for rules.walls. */
+export const around = (len, s, from, to) => [(((s + from) % len) + len) % len, (((s + to) % len) + len) % len];
+
 /** Distance from a spot on the ground to the nearest shortcut, and how high the lane is there. */
 export function nearCuts(cuts, x, z, out = [1e9, 0]) {
   let m = 1e18, y = 0;

@@ -7,5 +7,6 @@ export default {
   F: path.F,
   shortcuts,
   items: { bola: ['Bola bekel', '●'], ranjau: ['Ranjau paku', '✱'] },
+  look: 'sore', // the slanted race screen (hud-sore.js)
   scenery: () => import('./scenery.js'),
 };

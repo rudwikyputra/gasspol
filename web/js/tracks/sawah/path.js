@@ -1,6 +1,6 @@
 // Sawah Terasering: a morning lap over the rice terraces. No DOM and no drawing: the race rules use this too.
 import * as THREE from 'three';
-import { makePath } from '../../path.js';
+import { makePath, around } from '../../path.js';
 
 const P = [
   [-38, 4, 74], [5, 4, 77], [45, 4, 72], [72, 6, 53], [77, 9, 29], [65, 11, 10],
@@ -48,6 +48,6 @@ export const SHORTCUTS = [
 
 export const rules = {
   ...path.rules({ start: START, pads: [[START + 46, 1.8], [nearestS(31, -89) + 6, -1.6], [nearestS(-36, -2) + 8, 1.2]], boxes: [95, 320, 447] }),
-  // no leaving the road here: the bamboo bridge, and between the posts of the start gate
-  walls: [[BRIDGE - 16, BRIDGE + 16], [START + 1, START + 7]],
+  // no leaving the road here
+  walls: [[BRIDGE - 16, BRIDGE + 16], around(LEN, START, -52, 64)], // the bamboo bridge and the market street
 };

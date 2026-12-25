@@ -3,10 +3,19 @@
 import * as THREE from 'three';
 import { U } from '../../common.js';
 import { skyPicture } from '../../lite.js';
-import { path } from './path.js';
+import { path, rules, START } from './path.js';
 import { buildLand, height } from './land.js';
 import { buildSky, MOONDIR } from './sky.js';
 import { buildCity } from './city.js';
+import { buildStreet } from '../../street.js';
+import { nearCuts } from '../../path.js';
+
+/* The market street on the start straight (street.js). */
+const STREET = {
+  walls: ['#46407a', '#64447a', '#2f5478', '#7a4560'], roofs: ['#2a2440', '#342a48'], cloth: ['#ff4f8b', '#18c0c8', '#ffb52e', '#8a5cff'], flags: ['#ff4f8b', '#ffd23f', '#3fd6ff', '#ffffff'], post: '#565170',
+  signs: [['MARTABAK BULAN', '#2b0a2a', '#ff8ad8'], ['WARKOP 24 JAM', '#08142e', '#7fd8ff'], ['PECEL LELE', '#06281f', '#7dffc0'], ['SEBLAK PEDAS', '#3a0d14', '#ff8f6b'], ['ROTI BAKAR', '#2a1a05', '#ffc83d'], ['ES CAMPUR MALAM', '#1b0f2e', '#ffd98a'], ['PULSA & KUOTA', '#10204a', '#ffe14a'], ['TAMBAL BAN', '#1c1c24', '#ff6a3d']],
+  sun: [-0.42, 0.62, -0.66], lit: [0.40, 0.46, 0.72], fill: [0.78, 0.72, 0.95], bulb: [3.0, 1.9, 2.0], window: '#ffd27a',
+};
 
 export async function createScenery({ scene, renderer, Q, progress, wait }) {
   progress(0.06, 'Menunggu lampu kota nyala'); await wait(); const { sky, sun, env } = buildSky(scene, renderer);
@@ -15,7 +24,10 @@ export async function createScenery({ scene, renderer, Q, progress, wait }) {
   progress(0.42, 'Mendirikan gedung dan warung'); await wait(); const city = buildCity(scene, Q);
   let photo = null; // the light look takes one photo of the sky instead of working it out every frame
 
+  buildStreet({ scene, onTrack: path.onTrack, len: path.LEN, start: START, style: STREET, skip: (p) => nearCuts(rules.cuts, p.x, p.z)[0] < 6.5 });
+
   return {
+    cine: { glare: [0.55, 0.45, 1.0] }, // speed blur, glare and light trails (world.js)
     onTrack: path.onTrack, height, sky, sun, sunDir: MOONDIR, heavy: [],
     spray: [0.09, 0.09, 0.15],
     beam: { color: [1, 0.86, 0.6], power: 18 },

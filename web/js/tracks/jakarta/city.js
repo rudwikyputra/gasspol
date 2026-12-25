@@ -142,6 +142,7 @@ export function buildCity(scene, Q) {
     const cloths = [0x1f8f6a, 0xd0483a, 0xe8a52a, 0x3d6fb8];
     let n = 0;
     for (const [s, sd] of [[START + 22, 1], [START + 34, 1], [START + 62, -1], [path.nearestS(70, 8), -1], [path.nearestS(-54, -10), 1], [path.nearestS(-66, -13), 1], [path.nearestS(-90, 34), -1], [path.nearestS(-86, 52), -1], [path.nearestS(-80, 72), 1], [START - 34, -1], [START - 22, 1], [path.nearestS(84, 24), 1]]) {
+      if (s > START - 56 && s < START + 68) continue; // the market street stands there (street.js)
       const o = onTrack(s, sd * 14), ry = Math.atan2(-o.r.x * sd, -o.r.z * sd), p = spot(o.p.x, o.p.z);
       if (roadAt(p.x, p.z)[0] < 12.5 || alleyAt(p.x, p.z) < 5.5 || Math.abs(p.z - CANAL_Z) < 8 && p.x < -55) continue;
       claim(p.x, p.z, 2.6); solid.push(stall(p, ry, cloths[n % 4]));

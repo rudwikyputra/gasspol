@@ -1,5 +1,5 @@
 // Jakarta Malam: a night lap through an original, toy-sized Jakarta. No DOM and no drawing: the race rules use this too.
-import { makePath } from '../../path.js';
+import { makePath, around } from '../../path.js';
 
 // boulevard -> fountain roundabout -> climb to the flyover -> drop into the old town -> canal bridge -> boulevard
 const P = [
@@ -21,7 +21,7 @@ export const CANAL_Z = 30, CANAL_X = [-150, -62], BRIDGE = nearestS(-99, 30);
 export const rules = {
   ...path.rules({ start: START, pads: [[START + 40, -1.6], [nearestS(16, -96), 1.6], [nearestS(-54, -10), 0]], boxes: [112, 300, 520] }),
   // where the edge stays a real wall: the flyover with both ramps, and the canal bridge
-  walls: [[212, 484], [BRIDGE - 8, BRIDGE + 8]],
+  walls: [[212, 484], [BRIDGE - 8, BRIDGE + 8], around(path.LEN, START, -52, 64)],
 };
 
 /* The two alleys (the engine draws them). Each leaves the road gently, passes its waypoints and joins the road again. */

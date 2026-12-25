@@ -1,5 +1,6 @@
 // Night sky over the city: deep blue, the orange glow of the streets on the clouds, a moon and a few stars.
 import * as THREE from 'three';
+import { CLOUD_GLSL } from '../../street.js';
 import { U } from '../../common.js';
 
 export const MOONDIR = new THREE.Vector3(-0.42, 0.62, -0.66).normalize();
@@ -10,13 +11,12 @@ function dome(forEnv) {
     uniforms: { uTime: U.uTime, uNoise: U.uNoise, uMoon: { value: MOONDIR }, uHaze: { value: HAZE }, uSoft: { value: forEnv ? 1 : 0 } }, side: THREE.BackSide, depthWrite: false, fog: false,
     vertexShader: 'varying vec3 vD;void main(){vD=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
     fragmentShader: `varying vec3 vD;uniform float uTime,uSoft;uniform sampler2D uNoise;uniform vec3 uMoon,uHaze;
+    ${CLOUD_GLSL}
     void main(){vec3 d=normalize(vD);float y=max(d.y,0.);
      vec3 c=mix(uHaze,vec3(.030,.030,.115),smoothstep(.02,.34,y));c=mix(c,vec3(.006,.008,.040),smoothstep(.3,.85,y));
      c+=vec3(.30,.11,.06)*pow(1.-min(y*3.6,1.),3.);
      float a=atan(d.x,-d.z+1e-5);
-     float cl=texture2D(uNoise,vec2(a*.318+uTime*.0012,d.y*2.4)).r*.7+texture2D(uNoise,vec2(a*.955-uTime*.0018,d.y*5.5)).a*.3;
-     float m=smoothstep(.52,.68,cl)*smoothstep(.03,.12,y)*smoothstep(.62,.22,y)*(1.-uSoft);
-     c=mix(c,vec3(.16,.09,.14),m*.8);
+     float before=c.b;c=paintClouds(d,c,vec3(.34,.15,.27),vec3(.075,.045,.14),.9*(1.-uSoft));float m=clamp(abs(c.b-before)*12.,0.,1.);
      vec2 sq=vec2(a*260.,d.y*260.);float h=fract(sin(dot(floor(sq),vec2(12.9898,78.233)))*43758.5453);
      c+=vec3(.8,.85,1.)*step(.993,h)*smoothstep(.45,.1,length(fract(sq)-.5))*smoothstep(.2,.45,y)*(1.-m)*(1.-uSoft);
      float md=dot(d,uMoon);c+=vec3(1.5,1.45,1.25)*smoothstep(.99935,.99955,md)+vec3(.10,.12,.20)*pow(max(md,0.),90.);

@@ -1,5 +1,5 @@
 // Lereng Merapi: a lap on the mountain's southern slope. No DOM and no drawing: the race rules use this too.
-import { makePath, across } from '../../path.js';
+import { makePath, across, around } from '../../path.js';
 
 const P = [[-20, 4, 84], [36, 4, 86], [78, 6, 70], [92, 9, 32], [68, 12, 4], [84, 16, -32], [72, 22, -70], [36, 27, -90], [6, 24, -66], [-22, 28, -92], [-62, 26, -88], [-87, 20, -55], [-66, 15, -24], [-36, 12, -4], [-50, 9, 26], [-88, 7, 38], [-86, 5, 70], [-56, 4, 84]];
 export const path = makePath(P);
@@ -13,6 +13,6 @@ export const ARCH = nearestS(79, -50);
 export const START = nearestS(-12, 85);
 export const rules = {
   ...path.rules({ start: START, pads: [[START + 48, 1.8], [ARCH + 26, -1.6], [BRIDGE + 34, 0]], boxes: [105, 300, 535] }),
-  walls: [[BRIDGE - 18, BRIDGE + 18], [ARCH - 9, ARCH + 9]], // the bridge and the stone arch
+  walls: [[BRIDGE - 18, BRIDGE + 18], [ARCH - 9, ARCH + 9], around(path.LEN, START, -52, 64)], // the bridge, the stone arch, the market street
 };
 export const SHORTCUTS = [{ points: across(path.F, path.LEN, 35, 179), ground: true, color: 0x8a6445, trim: 0xf0d9a0 }, { points: across(path.F, path.LEN, 294, 382), ground: true, color: 0x6e5a52, trim: 0xf0d9a0 }];
