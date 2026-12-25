@@ -1,6 +1,6 @@
 // What the player has earned and bought in Adventure. Stars only go up and unlock things; coins get spent.
 import { KART_STATS } from '../sim.js';
-import { CATALOG, GOODS, EXTRAS } from './catalog.js';
+import { CATALOG, GOODS } from './catalog.js';
 import { LEVELS } from './chapters.js';
 
 export const REWARD = {
@@ -22,6 +22,8 @@ const byId = (list, id) => list.find((e) => e.id === id);
 const obj = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
 const whole = (v, max) => (Number.isFinite(v) ? Math.min(max, Math.max(0, Math.floor(v))) : 0);
 const goodKey = (g) => g.slot + ':' + g.id;
+/* a chapter is open once the level before its first one is passed */
+const chapterOpen = (levels, stars, chapter) => { const i = levels.findIndex((l) => l.chapter === chapter); return i === 0 || (i > 0 && !!stars[levels[i - 1].id]); };
 const done = { ok: true, why: null };
 const no = (why) => ({ ok: false, why });
 
@@ -32,7 +34,8 @@ function clean(raw, levels) {
   for (const l of levels) { const n = whole(stars[l.id], MAX_STARS); if (n) s.stars[l.id] = n; }
   const listed = Array.isArray(r.owned) ? r.owned : [];
   s.owned = GOODS.map(goodKey).filter((k) => k === 'kart:' + START_KART || listed.includes(k));
-  const has = (slot, id) => s.owned.includes(slot + ':' + id);
+  const given = (id) => { const c = byId(CATALOG.karts, id)?.chapter; return !!c && chapterOpen(levels, s.stars, c); };
+  const has = (slot, id) => s.owned.includes(slot + ':' + id) || (slot === 'kart' && given(id));
   for (const { id } of CATALOG.karts) {
     const m = obj(mods[id]);
     if (has('kart', id)) for (const mod of CATALOG.mods) { const n = whole(m[mod.id], mod.levels.length); if (n) (s.mods[id] ??= {})[mod.id] = n; }
@@ -58,23 +61,47 @@ export function createProgress(storage, levels = LEVELS) {
   const isOpen = (id) => { const i = levels.findIndex((l) => l.id === id); return i === 0 || (i > 0 && levelStars(levels[i - 1].id) > 0); };
 
   const matches = (id, slot) => GOODS.filter((g) => g.id === id && (!slot || g.slot === slot));
-  const has = (g) => state.owned.includes(goodKey(g));
+  const opened = (chapter) => !!chapter && chapterOpen(levels, state.stars, chapter);
+  const has = (g) => state.owned.includes(goodKey(g)) || (g.slot === 'kart' && opened(g.chapter));
   const owns = (id, slot) => matches(id, slot).some(has);
   const starsShort = (g) => Math.max(0, g.stars - totalStars());
 
   function driverUnlocked(id) {
     const d = byId(CATALOG.drivers, id);
-    if (!d) return EXTRAS.drivers.includes(id);
-    if (!d.chapter) return totalStars() >= d.stars;
-    const first = levels.find((l) => l.chapter === d.chapter);
-    return !!first && isOpen(first.id);
+    if (!d) return false;
+    if (state.owned.includes('driver:' + id) || opened(d.chapter)) return true;
+    return !d.chapter && totalStars() >= d.stars;
+  }
+
+  function trackUnlocked(id) {
+    const t = byId(CATALOG.tracks, id);
+    return !t || state.owned.includes('track:' + id) || opened(t.chapter);
   }
 
   /** What is available right now, to tell what a result has just unlocked. */
   const available = () => [
     ...CATALOG.drivers.filter((d) => driverUnlocked(d.id)).map(({ id, name }) => ({ type: 'driver', id, name })),
-    ...GOODS.filter((g) => !starsShort(g)).map(({ id, name, slot }) => ({ type: slot === 'kart' ? 'kart' : 'item', id, name, slot })),
+    ...CATALOG.tracks.filter((t) => trackUnlocked(t.id)).map(({ id, name }) => ({ type: 'track', id, name })),
+    ...CATALOG.karts.filter((k) => opened(k.chapter) && !state.owned.includes('kart:' + k.id)).map(({ id, name }) => ({ type: 'gift', id, name })),
+    ...GOODS.filter((g) => !['driver', 'track'].includes(g.slot) && !starsShort(g)).map(({ id, name, slot }) => ({ type: slot === 'kart' ? 'kart' : 'item', id, name, slot })),
   ];
+
+  /**
+   * Opens things without paying (a voucher code). keys: 'kart:…', 'driver:…', 'track:…' or 'semua' for all of them.
+   * Returns the names of what is new, or null when nothing in the list is a thing this game has.
+   */
+  function grant(keys) {
+    const all = Array.isArray(keys) && keys.includes('semua');
+    const wanted = GOODS.filter((g) => ['kart', 'driver', 'track'].includes(g.slot) && (all || keys?.includes?.(goodKey(g))));
+    if (!wanted.length) return null;
+    const open = (g) => (g.slot === 'driver' ? driverUnlocked(g.id) : g.slot === 'track' ? trackUnlocked(g.id) : has(g));
+    const fresh = wanted.filter((g) => !open(g));
+    // everything named is noted as owned, also what is open already, so a fresh start of the story keeps it
+    let added = false;
+    for (const g of wanted) if (!state.owned.includes(goodKey(g))) { state.owned.push(goodKey(g)); added = true; }
+    if (added) save();
+    return fresh.map((g) => g.name);
+  }
 
   function earn(n) { const before = state.coins; state.coins = Math.min(MAX_COINS, before + n); return state.coins - before; }
 
@@ -111,7 +138,7 @@ export function createProgress(storage, levels = LEVELS) {
 
   function kartState(id) {
     const [kart] = matches(id, 'kart');
-    if (!kart) return EXTRAS.karts.includes(id) ? 'owned' : 'locked';
+    if (!kart) return 'locked';
     return has(kart) ? 'owned' : starsShort(kart) ? 'locked' : 'buyable';
   }
 
@@ -120,7 +147,7 @@ export function createProgress(storage, levels = LEVELS) {
     if (!found.length) return no('Barang ini nggak dijual');
     if (found.length > 1) return no('Pilih dulu, cat atau baju'); // never spend coins on a guess
     const [g] = found;
-    if (has(g)) return no('Kamu udah punya');
+    if (has(g) || (g.slot === 'driver' && driverUnlocked(id)) || (g.slot === 'track' && trackUnlocked(id))) return no('Kamu udah punya');
     if (starsShort(g)) return no(`Bintang kurang ${starsShort(g)}`);
     const paid = spend(g.price);
     if (paid.ok) { state.owned.push(goodKey(g)); save(); }
@@ -175,6 +202,6 @@ export function createProgress(storage, levels = LEVELS) {
     coins: () => state.coins, totalStars, levelStars, isOpen,
     /** First open level not passed yet, or null when the story is finished. */
     nextLevel: () => levels.find((l) => !levelStars(l.id)) || null,
-    record, freeRace, driverUnlocked, kartState, owns, buy, modLevel, buyMod, equip, look, statsFor,
+    record, freeRace, driverUnlocked, trackUnlocked, grant, kartState, owns, buy, modLevel, buyMod, equip, look, statsFor,
   };
 }

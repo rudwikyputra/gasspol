@@ -39,8 +39,6 @@
 .sore #stats i{border-radius:0;transform:skewX(-14deg);-webkit-mask:repeating-linear-gradient(90deg,#000 0 10px,transparent 10px 13px);mask:repeating-linear-gradient(90deg,#000 0 10px,transparent 10px 13px)}
 .sore #stats b{border-radius:0;background:var(--hot)}
 .sore #go{font:italic 800 30px/1 var(--fast);text-transform:uppercase;background:var(--hot);border-color:var(--hot);border-radius:3px;transform:skewX(-9deg)}
-/* the showroom stands on the street: the canvas is see-through there (kart/garage.js outdoors) */
-.sore canvas#garage{background:#3a2c44 var(--pit, url(img/pit-teluk.webp)) 50% 50%/cover no-repeat}
 .sore #top button:not(#advbtn),.sore #purse{background:var(--plate);border-radius:6px}
 .sore #dock{background:linear-gradient(#16131f00,#16131fc4 45%,#16131ff2)}
 /* story mode writes its goal in the top middle too: under the clock here */

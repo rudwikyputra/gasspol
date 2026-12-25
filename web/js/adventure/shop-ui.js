@@ -1,8 +1,9 @@
 // Garage and shop of the Adventure mode: karts, upgrades and cosmetics. Everything picked is shown on the 3D model at once.
 import { CATALOG } from './catalog.js';
 import { KART_STATS } from '../sim.js';
+import { TRACKS } from '../tracks/index.js';
 
-const TABS = [['kart', 'Mobil'], ['mod', 'Modifikasi'], ['paint', 'Cat'], ['hat', 'Topi'], ['outfit', 'Baju'], ['glasses', 'Kacamata']];
+const TABS = [['kart', 'Mobil'], ['driver', 'Pembalap'], ['track', 'Map'], ['mod', 'Modifikasi'], ['paint', 'Cat'], ['hat', 'Topi'], ['outfit', 'Baju'], ['glasses', 'Kacamata']];
 const NEVER_SOLD = { hat: 'helm-hitam', outfit: 'hitam' };
 const goods = (slot) => CATALOG[{ paint: 'paints', hat: 'hats', outfit: 'outfits', glasses: 'glasses' }[slot]].filter((x) => x.id !== NEVER_SOLD[slot]);
 const PLAIN = { paint: 'Cat bawaan', hat: 'Tanpa topi', outfit: 'Baju bawaan', glasses: 'Tanpa kacamata' };
@@ -66,14 +67,16 @@ export function createShopUI(root, { progress, preview, onClose }) {
   const shownKart = () => (tab === 'kart' && pick) || kart;
   const worn = (slot) => progress.look(driver, kart)[slot] ?? null;
   const picked = () => (pick === undefined ? worn(tab) : pick);
-  const isSlot = () => tab !== 'kart' && tab !== 'mod';
+  const isSlot = () => !['kart', 'mod', 'driver', 'track'].includes(tab);
+  const driverOf = (id) => CATALOG.drivers.find((d) => d.id === id), shownDriver = () => (tab === 'driver' && pick) || driver;
   const chapterOf = (d) => d.chapter && String(d.chapter).replace(/\D/g, ''); // some drivers come with a chapter, others with stars
   const locked = (x) => (x.stars || 0) > progress.totalStars();
 
   function showPreview() {
     const k = shownKart(), look = { ...progress.look(driver, k) };
     if (isSlot() && pick !== undefined) { if (pick) look[tab] = pick; else delete look[tab]; }
-    preview({ driver, kart: k, look });
+    const d = shownDriver();
+    preview({ driver: d, kart: k, look: d === driver ? look : progress.look(d, k) });
   }
   function say(text, bad) {
     const p = $('.shop-say'); p.textContent = text; p.classList.toggle('bad', !!bad); p.classList.add('on');
@@ -96,12 +99,33 @@ export function createShopUI(root, { progress, preview, onClose }) {
   /* one line of status and one big button; the button never uses "disabled", so keyboard focus stays on it */
   const deal = (name, note, label, on, extra = '') => `<div class="shop-deal"><div><b>${name}</b><span>${note}</span></div><button type="button" class="shop-go" data-shop="go" aria-disabled="${!on}">${label}</button></div>${extra}`;
   function offer(x, extra) {
+    // a kart of the story can also be had for free by getting there
+    if (x.chapter && !locked(x)) { const less = x.price - progress.coins(); return deal(x.name, less > 0 ? `Koinmu kurang ${num(less)}. ${chapterNote(x)}` : chapterNote(x), `Beli ${COIN}${num(x.price)}`, less <= 0, extra); }
     if (locked(x)) return deal(x.name, `Butuh ${x.stars} bintang, kamu baru punya ${progress.totalStars()}`, `${LOCK}Terkunci`, false, extra);
     const less = x.price - progress.coins();
     return deal(x.name, less > 0 ? `Koinmu kurang ${num(less)}` : x.about || 'Lagi dicoba, belum dibeli', `Beli ${COIN}${num(x.price)}`, less <= 0, extra);
   }
 
   /* ---------- tabs ---------- */
+  const chapterNote = (x) => (x.chapter ? `Gratis kalau cerita sampai bab ${String(x.chapter).replace(/\D/g, '')}` : x.stars ? `Gratis di ${x.stars} bintang` : '');
+  // drivers and maps: owned (by story or bought) or buyable with coins at any time
+  function unlockable(x, have, name, note) {
+    if (have) return deal(name, note, 'Punya', false);
+    const less = x.price - progress.coins();
+    return deal(name, less > 0 ? `Koinmu kurang ${num(less)}. ${chapterNote(x)}` : chapterNote(x), `Beli ${COIN}${num(x.price)}`, less <= 0);
+  }
+  const owning = (x, have) => (have ? '<small>Punya</small>' : `<small>${COIN}${num(x.price)}</small>`);
+  const heard = (x, have) => `${x.name}, ${have ? 'sudah punya' : `harga ${num(x.price)} koin`}`;
+  function drawDrivers() {
+    const at = driverOf(shownDriver());
+    body.innerHTML = `<div class="shop-grid">${CATALOG.drivers.map((d) => { const have = progress.driverUnlocked(d.id); return card(`pick:${d.id}`, d.name, photo(d), owning(d, have), d.id === at.id, heard(d, have), !have); }).join('')}</div>`;
+    foot.innerHTML = unlockable(at, progress.driverUnlocked(at.id), at.name, 'Sudah bisa dipakai');
+  }
+  function drawTracks() {
+    const at = CATALOG.tracks.find((t) => t.id === pick) || CATALOG.tracks.find((t) => !progress.trackUnlocked(t.id)) || CATALOG.tracks[0];
+    body.innerHTML = `<div class="shop-grid wide">${CATALOG.tracks.map((t) => { const have = progress.trackUnlocked(t.id); return card(`pick:${t.id}`, t.name, `<span class="shop-art"><img src="img/track/${t.id}.webp" alt="" draggable="false"></span>`, owning(t, have), t.id === at.id, heard(t, have), !have); }).join('')}</div><p class="shop-note">Map lain (${TRACKS.length - CATALOG.tracks.length}) udah kebuka dari awal.</p>`;
+    foot.innerHTML = unlockable(at, progress.trackUnlocked(at.id), at.name, 'Sudah bisa dipilih di garasi');
+  }
   function drawKarts() {
     const k = kartOf(shownKart());
     body.innerHTML = `<div class="shop-grid">${CATALOG.karts.map((x) => card(`pick:${x.id}`, x.name, photo(x), tag(x, owned(x.id)), x.id === k.id, speak(x, owned(x.id)), progress.kartState(x.id) === 'locked')).join('')}</div>`;
@@ -146,7 +170,7 @@ export function createShopUI(root, { progress, preview, onClose }) {
     }).join('');
     for (const [id] of TABS) { const b = $(`#shop-tab-${id}`); b.setAttribute('aria-selected', id === tab); b.tabIndex = id === tab ? 0 : -1; }
     body.setAttribute('aria-labelledby', `shop-tab-${tab}`);
-    if (tab === 'kart') drawKarts(); else if (tab === 'mod') drawMods(); else drawSlot();
+    if (tab === 'kart') drawKarts(); else if (tab === 'driver') drawDrivers(); else if (tab === 'track') drawTracks(); else if (tab === 'mod') drawMods(); else drawSlot();
     foot.hidden = !foot.innerHTML; body.scrollTop = top;
     if (focus) [...el.querySelectorAll('[data-shop]')].find((b) => b.dataset.shop === focus)?.focus({ preventScroll: true });
   }
@@ -167,6 +191,16 @@ export function createShopUI(root, { progress, preview, onClose }) {
       if (bought(progress.buy(id, tab), `${kartOf(id).name} jadi milikmu!`)) { kart = id; pick = undefined; }
       return refresh();
     }
+    if (tab === 'driver') {
+      const id = shownDriver();
+      if (bought(progress.buy(id, 'driver'), `${driverOf(id).name} gabung!`)) { driver = id; pick = undefined; }
+      return refresh();
+    }
+    if (tab === 'track') {
+      const t = CATALOG.tracks.find((v) => v.id === pick) || CATALOG.tracks.find((v) => !progress.trackUnlocked(v.id));
+      if (t) bought(progress.buy(t.id, 'track'), `${t.name} kebuka!`);
+      return refresh();
+    }
     const id = picked(), x = goods(tab).find((g) => g.id === id);
     if (x && !progress.owns(id, tab) && !bought(progress.buy(id, tab), `${x.name} dibeli dan langsung dipakai`)) return refresh();
     progress.equip(tab, tab === 'paint' ? kart : driver, id); pick = undefined; refresh();
@@ -180,7 +214,7 @@ export function createShopUI(root, { progress, preview, onClose }) {
       driver = id; if (tab !== 'kart' && tab !== 'paint') pick = undefined; refresh();
     },
     mine(id) { kart = id; pick = undefined; refresh(); },
-    pick(id) { pick = id || null; if (tab === 'kart' && owned(id)) kart = id; refresh(); },
+    pick(id) { pick = id || null; if (tab === 'kart' && owned(id)) kart = id; if (tab === 'driver' && progress.driverUnlocked(id)) driver = id; refresh(); },
     go(_, b) { go(b); },
     mod(id, b) {
       const m = CATALOG.mods.find((x) => x.id === id);

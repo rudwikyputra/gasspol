@@ -276,8 +276,8 @@ export async function createWorld(renderer, q = 'high', track, progress = () => 
     c.em += dt * (q === 'low' ? 24 : 50) * amt;
     while (c.em > 1) { c.em--; const sd = rnd() > 0.5 ? 1 : -1; tmp.set(sd * c.r.rear.x + (rnd() - 0.5) * 0.3, 0.10, c.r.rear.z - 0.3).applyQuaternion(c.r.group.quaternion).add(f.p); v2.copy(f.t).multiplyScalar(r.v * (0.25 + rnd() * 0.3)).addScaledVector(f.r, -(r.drift || 0) * 6 * (0.6 + rnd()) + sd * 1.2 + (rnd() - 0.5) * 2).addScaledVector(f.u, 1.4 + rnd() * 2.4 + (slide ? 1.6 : 0)); spray.emit(tmp, v2, 0.4 + rnd() * 0.6 + (slide ? 0.5 : 0), S.spray, 0.45 + rnd() * 0.6); }
     if (r.drift) {
-      // blue while charging, orange when turbo is ready, pink on the second and third
-      const ready = r.charge >= 0.55 && !r.missed && r.chain < 3, col = r.missed || r.chain >= 3 ? [0.3, 0.35, 0.45] : ready ? (r.chain ? [1.0, 0.12, 0.55] : [1.0, 0.42, 0.06]) : [0.20, 0.70, 1.0];
+      // blue while the boost meter fills, orange once it is full
+      const ready = r.power >= 1, col = ready ? [1.0, 0.42, 0.06] : [0.20, 0.70, 1.0];
       c.sp += dt * (ready ? 90 : 45) * (mine ? 1 : 0.4) * L.spray;
       while (c.sp > 1) { c.sp--; const sd = rnd() > 0.5 ? 1 : -1; tmp.set(sd * c.r.rear.x, 0.09, c.r.rear.z - 0.25).applyQuaternion(c.r.group.quaternion).add(f.p); v2.copy(f.t).multiplyScalar(r.v * 0.5).addScaledVector(f.r, (rnd() - 0.5) * 7 - r.drift * 5).addScaledVector(f.u, 1.5 + rnd() * 3.4); sparks.emit(tmp, v2, (ready ? 0.075 : 0.05) + rnd() * 0.04, col, 0.22 + rnd() * 0.3); }
     }

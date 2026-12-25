@@ -113,3 +113,8 @@ span.shop-art::before{content:attr(data-letter);position:absolute;inset:0;displa
   .shop .shop-drivers button{width:50px;height:50px}
   .shop-say{right:0;top:auto;bottom:calc(100% + 72px);max-width:90cqw}
 }
+
+.shop-grid.wide{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
+.shop-grid.wide .shop-art{width:100%;height:auto;aspect-ratio:16/9;overflow:hidden;border-radius:9px}
+.shop-grid.wide .shop-art img{width:100%;height:100%;object-fit:cover}
+.shop-note{font-size:13px;opacity:.8;text-align:center;margin:8px 0 0}

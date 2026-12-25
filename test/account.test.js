@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { handleAccount, Account, seal, open, MAX_BYTES } from '../cloudflare/akun.js';
+import { handleAccount, Account, seal, open, readVouchers, network, MAX_BYTES } from '../cloudflare/akun.js';
 
 const GAME = 'https://game.test', API = 'https://api.test';
 
@@ -12,7 +12,7 @@ function fakeAccounts() {
     get(name) {
       if (!all.has(name)) {
         const data = new Map();
-        const storage = { get: async (k) => structuredClone(data.get(k)), put: async (k, v) => void data.set(k, structuredClone(v)), deleteAll: async () => data.clear() };
+        const storage = { get: async (k) => structuredClone(data.get(k)), put: async (k, v) => void data.set(k, structuredClone(v)), deleteAll: async () => data.clear(), setAlarm: async () => {} };
         all.set(name, { object: new Account({ storage }), data });
       }
       return all.get(name).object;
@@ -50,9 +50,9 @@ const progress = (coins = 5) => ({ coins, stars: { a: 1 }, owned: ['kart:kancil'
 
 test('login stays off until the three secrets are set', async () => {
   const env = { ...makeEnv(), SESSION_SECRET: undefined };
-  assert.deepEqual(await (await call(env, '/auth/config')).json(), { login: false });
+  assert.deepEqual(await (await call(env, '/auth/config')).json(), { login: false, voucher: false });
   assert.equal((await handleAccount(new Request(`${API}/auth/start?back=${GAME}&challenge=${'a'.repeat(43)}`), env)).status, 503);
-  assert.deepEqual(await (await call(makeEnv(), '/auth/config')).json(), { login: true });
+  assert.deepEqual(await (await call(makeEnv(), '/auth/config')).json(), { login: true, voucher: false });
 });
 
 test('only our own pages: other origins and other places to return to are refused', async () => {
@@ -129,4 +129,32 @@ test('signed tokens expire and cannot be changed or used for something else', as
   assert.equal(await open(s, 'code', await seal(s, 'sesi', { id: 'a' }, 60)), null);
   assert.equal(await open('other'.repeat(8), 'sesi', await seal(s, 'sesi', { id: 'a' }, 60)), null);
   assert.equal(await open(s, 'sesi', 'junk'), null);
+});
+
+test('voucher codes live on the server: a good one tells what it opens, without any login', async () => {
+  const env = { ALLOWED_ORIGINS: GAME, ACCOUNTS: fakeAccounts(), VOUCHERS: 'UJI-COBA-SATU=driver:uta, track:hutan; abcdefg=semua\nSEMUANYA1=semua;broken;=kart:becak;KOSONG99=hat:x' };
+  assert.deepEqual(await (await call(env, '/auth/config')).json(), { login: false, voucher: true });
+  const good = await call(env, '/voucher', { method: 'POST', body: { code: ' uji coba satu ' } });
+  assert.deepEqual(await good.json(), { grants: ['driver:uta', 'track:hutan'] });
+  assert.equal((await call(env, '/voucher', { method: 'POST', body: { code: 'abcdefg' } })).status, 404, 'too short to count');
+  assert.equal((await call(env, '/voucher', { method: 'POST', body: { code: 'salah-banget' } })).status, 404);
+  assert.equal((await call(env, '/voucher', { method: 'POST', body: { code: 'SEMUANYA1' }, origin: 'https://evil.test' })).status, 403);
+  assert.deepEqual([...readVouchers(env.VOUCHERS).keys()], ['UJICOBASATU', 'SEMUANYA1']);
+});
+
+test('guessing is slowed down: ten tries, then wait, even with the right code', async () => {
+  const env = { ALLOWED_ORIGINS: GAME, ACCOUNTS: fakeAccounts(), VOUCHERS: 'BENAR123=semua' };
+  for (let i = 0; i < 10; i++) assert.equal((await call(env, '/voucher', { method: 'POST', body: { code: 'tebak' + i + 'xyz' } })).status, 404);
+  assert.equal((await call(env, '/voucher', { method: 'POST', body: { code: 'BENAR123' } })).status, 429);
+  const gate = [...env.ACCOUNTS.all.values()][0];
+  assert.deepEqual([...gate.data.keys()], ['tries']);
+  await gate.object.alarm();
+  assert.equal(gate.data.size, 0, 'the count goes when the window is over');
+});
+
+test('one home network counts as one guesser, however many IPv6 addresses it uses', () => {
+  assert.equal(network('2001:db8:1:2:aaaa:bbbb:cccc:dddd'), network('2001:0db8:0001:0002::1'));
+  assert.equal(network('2001:db8::1'), '2001:db8:0:0');
+  assert.notEqual(network('2001:db8:1:3::1'), network('2001:db8:1:2::1'));
+  assert.equal(network('203.0.113.7'), '203.0.113.7');
 });

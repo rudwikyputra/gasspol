@@ -38,7 +38,9 @@ canvas#garage{cursor:grab}canvas#garage:active{cursor:grabbing}
 #purse{font:800 14px/1 Nunito,system-ui,sans-serif;background:var(--panel);border:1px solid var(--line);border-radius:13px;padding:0 12px;min-height:44px;display:inline-flex;align-items:center}
 #advbtn{background:var(--lamp);border-color:var(--lamp);color:#1d1030}#shopbtn{background:var(--panel)}
 .row button.locked img{filter:grayscale(1) brightness(.55)}
-#who.lock p{display:block;color:var(--lamp)}
+#lockmsg{position:absolute;left:50%;top:-6px;transform:translateX(-50%);max-width:calc(100% - 24px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font:800 13px/1.2 Nunito,system-ui,sans-serif;color:var(--lamp);background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:5px 12px}
+.maps button.locked img{filter:grayscale(1) brightness(.55)}.maps button.locked small::before{content:"Terkunci · "}
+@container (max-height:560px){.maps button.locked b::after{content:" (terkunci)"}}
 #go:disabled{opacity:.55;cursor:default}
 #select.shopping #top,#select.shopping #dock{display:none}
 #rank.solo #place,#rank.solo #of{display:none}
@@ -88,16 +90,15 @@ p.line.small{margin:0}
 @keyframes pop{from{scale:1.35;opacity:.2}}
 #drift{left:50%;bottom:calc(var(--sb) + 8px);transform:translateX(-50%);width:min(320px,46cqw);display:grid;gap:5px;justify-items:center}
 #meter{width:100%;height:18px;border-radius:10px;background:#061130cc;border:2px solid #dff1ff80;overflow:hidden;position:relative}
-#meter::after{content:"";position:absolute;top:0;bottom:0;left:55%;right:0;background:#ff9b2f40;border-left:2px solid #ffb45e}
+#boost-label{font:800 12px/1.2 Nunito,system-ui,sans-serif;text-align:center;white-space:nowrap}
+#drift[data-state=ready] #boost-label{color:#ffd23f}
 #charge{display:block;height:100%;background:#35b6ff;width:0}
 #drift[data-state=ready] #charge{background:#ff8a1f}#drift[data-state=ready] #meter{box-shadow:0 0 16px #ff8a1f}
-#drift[data-state=off] #charge{background:#6b7896}
-.pips{display:flex;gap:6px}.pip{width:22px;height:8px;border-radius:6px;background:#dff1ff33}.pip.on{background:var(--lamp)}
 #item{right:var(--sr);top:calc(var(--st) + 122px);pointer-events:auto;width:86px;height:86px;border-radius:20px;background:var(--panel);border:2px solid var(--line);flex-direction:column;gap:3px;padding:4px}
 #item[data-kind=turbo]{border-color:#ffb45e;box-shadow:0 0 16px #ffb45e80}#item[data-kind=bola]{border-color:#bfe6ff;box-shadow:0 0 16px #bfe6ff80}#item[data-kind=ranjau]{border-color:#ff6b9a;box-shadow:0 0 16px #ff6b9a80}
 #item-icon{font-size:30px;line-height:1;min-height:30px}#item[data-kind=joss]{border-color:#ffd23f;box-shadow:0 0 20px #ffd23fb0}#item[data-kind=joss] #item-icon{width:40px;height:40px;background:url(img/joss.svg) center/contain no-repeat}#item-name{font-size:11px;line-height:1.1;white-space:normal}
 #keys{left:50%;bottom:var(--sb);transform:translateX(-50%);font-size:13px;opacity:.85;text-align:center;width:min(520px,52cqw)}
-#drift:not([hidden])~#keys{visibility:hidden}
+#drift:not([hidden])~#keys{bottom:calc(var(--sb) + 52px)}
 /* phone layout: the stick and buttons are in controls.css */
 .touch #keys,.touch #item{display:none}
 .touch #map{left:50%;transform:translateX(-50%);bottom:auto;top:var(--st);width:clamp(84px,13cqw,130px)}
@@ -129,6 +130,8 @@ p.line.small{margin:0}
 #how{margin:6px 0;font-size:14px}#link{text-align:left;word-break:break-all;user-select:text;-webkit-user-select:text}
 .dot{width:16px;height:16px;border-radius:50%;align-self:center}
 #akun{display:grid;gap:8px;border-top:1px solid var(--line);padding-top:10px}#akun-tamu{display:grid;gap:6px;justify-items:center}#akun-masuk{display:grid;gap:8px}#akun a{color:var(--ice)}#akun-status:empty{display:none}#masuk:disabled{opacity:.55;cursor:default}
+#voucher{display:grid;gap:8px;border-top:1px solid var(--line);padding-top:10px;text-align:center;font-weight:800}#kode-status:empty{display:none}
+#kode{font:800 16px Nunito,system-ui,sans-serif;color:var(--night);background:var(--ice);border:0;border-radius:13px;min-height:44px;padding:0 14px;width:200px;text-transform:uppercase;user-select:text;-webkit-user-select:text}
 #akun-nama{font:800 16px Nunito,system-ui,sans-serif;color:var(--night);background:var(--ice);border:0;border-radius:13px;min-height:44px;padding:0 14px;width:180px}
 #myname{font:800 17px Nunito,system-ui,sans-serif;color:var(--night);background:var(--ice);border:0;border-radius:13px;min-height:44px;padding:0 14px;width:170px}
 button:disabled{opacity:.5;cursor:default}
@@ -163,6 +166,7 @@ li.me{background:var(--lamp);color:#1d1030}
     <button id="menubtn" aria-haspopup="dialog"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M4 6.5h16M4 12h16M4 17.5h16"/></svg>Menu</button></div>
   </div>
   <section id="dock">
+    <p id="lockmsg" role="status" hidden></p>
     <div id="who" aria-live="polite">
       <div><h2 id="name">Nara</h2><p id="desc"></p></div>
       <div id="stats"><span>Kart</span><strong id="kname">Kancil</strong><span>Ngebut</span><i><b id="s-top"></b></i><span>Tarikan</span><i><b id="s-acc"></b></i><span>Belok</span><i><b id="s-turn"></b></i></div>
@@ -182,16 +186,16 @@ li.me{background:var(--lamp);color:#1d1030}
   <canvas id="map" aria-label="Peta lintasan"></canvas>
   <div id="note" role="status"></div>
   <button id="item" data-kind=""><span id="item-icon"></span><span id="item-name">Kosong</span></button>
-  <div id="drift" hidden><div id="meter"><i id="charge"></i></div><div class="pips"><i class="pip"></i><i class="pip"></i><i class="pip"></i></div></div>
+  <div id="drift" hidden><div id="meter"><i id="charge"></i></div><b id="boost-label">Drift buat ngisi boost</b></div>
   <div id="split"></div>
-  <div id="keys">↑ gas · ← → belok · ↓ rem · tahan Spasi drift · Shift turbo saat bar oranye · E pakai item</div>
+  <div id="keys">↑ gas · ← → belok · ↓ rem · tahan Spasi drift buat ngisi boost · Shift boost · E pakai item</div>
   <div id="touch">
     <div id="stick-zone" aria-label="Setir"></div>
     <div id="stick"><span id="knob"></span></div>
     <div id="right">
       <button class="pad" id="t-gas" data-pad="gas">GAS</button>
       <button class="pad" id="t-drift" data-pad="drift">DRIFT</button>
-      <button class="pad" id="t-turbo" data-pad="turbo">TURBO</button>
+      <button class="pad" id="t-turbo" data-pad="turbo">BOOST</button>
       <button class="pad" id="t-item" data-pad="item" data-kind=""><b id="t-item-icon"></b><span id="t-item-name">Kosong</span></button>
       <button class="pad" id="t-brake" data-pad="brake">REM</button>
     </div>
@@ -229,6 +233,11 @@ li.me{background:var(--lamp);color:#1d1030}
       <div id="akun-masuk" hidden><label class="opt"><span>Nama pembalap</span><input id="akun-nama" maxlength="14" autocomplete="off" placeholder="Namamu"></label><div class="line"><button id="keluar">Keluar</button><button id="hapus">Hapus akun</button></div></div>
       <p class="small" id="akun-status" role="status"></p>
     </div>
+    <div id="voucher" hidden>
+      <label for="kode">Kode voucher</label>
+      <div class="line"><input id="kode" maxlength="40" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Ketik kodemu"><button id="pakai" type="button">Pakai</button></div>
+      <p class="small" id="kode-status" role="status"></p>
+    </div>
     <button class="primary" data-close>Tutup</button>
   </div>
 </div>
@@ -248,7 +257,7 @@ li.me{background:var(--lamp);color:#1d1030}
     <div class="line"><div class="seg" role="group" aria-label="Grafis"><button data-gfx="auto">Otomatis</button><button data-gfx="ringan">Ringan</button><button data-gfx="tinggi">Tinggi</button></div></div>
     <div class="line"><button id="o-sound" data-set="sound">Suara</button><button id="o-music" data-set="music">Musik</button><button id="o-fps" data-set="fps">Tampilkan fps</button></div>
     <div class="line"><button id="restart">Ulangi balapan</button><button id="back">Ke garasi</button></div>
-    <p class="small">Keyboard: ↑ gas, ← → belok, ↓ rem, Spasi drift, Shift turbo, E item. Lepas drift atau tekan turbo saat bar oranye. Tekan gas pas hitungan 1 buat start cepat. Di HP: joystick buat belok, tahan GAS buat maju, geser ke DRIFT buat drift.</p>
+    <p class="small">Keyboard: ↑ gas, ← → belok, ↓ rem, Spasi drift, Shift boost, E item. Drift ngisi bar boost; kalau penuh, tekan boost. Tekan gas pas hitungan 1 buat start cepat. Di HP: joystick buat belok, tahan GAS buat maju, geser ke DRIFT buat drift.</p>
   </div>
 </div>
 
