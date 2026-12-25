@@ -76,6 +76,16 @@ export const SONGS = {
     bass: 'r . . r . . f . r . . o . . f .',
     drums: { kick: 'x.....x.x.......', hat: '..x..x....x..x..' },
   },
+  // Savana Sumba: a galloping plucked tune under a wide sky, hand drums like hooves
+  sumba: {
+    bpm: 132, root: 55, scale: SLENDRO, lead: 'marimba', stab: '..x.....x.x.....',
+    A: { chords: [0, 2, 3, 1], melody: [
+      '5 . 5 7 . . 9 . 10 . 9 . 7 . . .', '7 . 7 9 . . 10 . 12 . . . 10 . . .', '8 . 8 10 . . 12 . 10 . 8 . 7 . . .', '6 . 7 . 9 . 7 . 5 . . . . . . .'] },
+    B: { chords: [3, 0, 4, 2], melody: [
+      '10 . . 10 12 . 10 . . 9 . 7 . . . .', '9 . . 9 10 . 9 . . 7 . 5 . . . .', '11 . . 13 . . 11 . 9 . . 8 . . 9 .', '10 . 9 . 7 . 9 . 10 . . . . . . .'] },
+    bass: 'r . . r r . f . r . . r r . o .',
+    drums: { kick: 'x..x..x.x..x..x.', kendang: '..x..k....x.x.k.', hat: '.x.x.x.x.x.x.x.x' },
+  },
 };
 export const FORM = ['A', 'A', 'B', 'A'];
 export const songFor = (id) => (SONGS[id] ? id : 'beku');
