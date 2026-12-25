@@ -1,0 +1,48 @@
+/* Race screen and garage wording of the afternoon track: dark slanted plates, one warm yellow. */
+#speed{display:none}
+.sore{--plate:#16131fe0;--hot:#ffd23f;--fast:"Barlow Condensed","Arial Narrow",system-ui,sans-serif}
+.sore #hud{text-shadow:none}
+.sore #hud:not(.split) #rank,.sore #hud:not(.split) #clock{background:var(--plate);color:#fff;border-bottom:4px solid var(--hot);transform:skewX(-9deg);font-family:var(--fast);font-style:italic;font-weight:800}
+.sore #hud:not(.split) #rank{display:flex;align-items:baseline;padding:4px 16px 2px;left:calc(var(--sl) + 4px)}
+.sore #hud:not(.split) #place{font:italic 800 clamp(40px,6.4cqw,64px)/1 var(--fast)}
+.sore #hud:not(.split) #of{font:italic 800 24px var(--fast);color:var(--hot);opacity:1}
+.sore #hud:not(.split) #fps{position:absolute;left:4px;top:calc(100% + 8px);font:600 12px Nunito,system-ui,sans-serif;text-shadow:0 1px 6px #000c}
+.sore #hud:not(.split) #rank.solo{display:none}
+.sore #hud:not(.split) #clock{left:50%;right:auto;top:var(--st);transform:translateX(-50%) skewX(-9deg);display:flex;align-items:baseline;gap:14px;padding:4px 18px 3px;text-align:center;white-space:nowrap}
+.sore #hud:not(.split) #lap{font:italic 800 22px/1.2 var(--fast);text-transform:uppercase;border-right:2px solid #ffffff3d;padding-right:14px}
+.sore #hud:not(.split) #time{font:italic 800 32px/1.1 var(--fast);color:var(--hot);font-variant-numeric:tabular-nums}
+.sore #hud:not(.split) #best{position:absolute;left:0;right:0;top:calc(100% + 8px);font:600 12px Nunito,system-ui,sans-serif;text-shadow:0 1px 6px #000c}
+.sore #hud:not(.split) #map{left:auto;right:var(--sr);top:var(--st);bottom:auto;transform:none;background:var(--plate);border-bottom:4px solid var(--hot);clip-path:polygon(9% 0,100% 0,91% 100%,0 100%);padding:6px 10px;width:clamp(120px,15cqw,170px);opacity:1}
+.sore #hud:not(.split) #pausebtn{top:auto;bottom:var(--sb);right:var(--sr);background:var(--hot);color:#16131f;border:0;border-radius:3px;transform:skewX(-9deg);width:58px}
+.sore #hud:not(.split) #item{top:calc(var(--st) + clamp(132px,16cqw,184px));background:var(--plate);border-radius:6px;transform:skewX(-6deg)}
+.sore #hud:not(.split) #speed{display:flex;align-items:flex-end;gap:10px;left:calc(var(--sl) + 6px);bottom:var(--sb);color:#fff;font-family:var(--fast);font-style:italic;font-weight:800;filter:drop-shadow(0 2px 8px #000a)}
+#speed .bars{display:flex;flex-direction:column-reverse;gap:3px;transform:skewX(-9deg)}
+#speed .bars i{display:block;width:18px;height:6px;background:#16131fb0}
+#speed .bars i.on{background:var(--hot)}
+#speed .bars i.on:nth-child(n+10){background:#ff6a3d}
+#speed b{display:block;font-size:clamp(48px,7cqw,76px);line-height:.85;font-variant-numeric:tabular-nums;min-width:2ch}
+#speed span{display:inline-block;background:var(--hot);color:#16131f;font-size:14px;padding:1px 9px;transform:skewX(-9deg)}
+.sore #hud:not(.split) #note{font:italic 800 clamp(28px,5cqw,48px)/1.1 var(--fast);text-transform:uppercase;text-shadow:0 3px 0 #16131f,0 2px 12px #000a}
+.sore #hud:not(.split) #note.big{font-size:clamp(64px,13cqw,136px)}
+.sore #hud:not(.split) #note.long{font:800 16px/1.4 Nunito,sans-serif;text-transform:none}
+.sore #meter{border-radius:2px;transform:skewX(-14deg);background:var(--plate)}
+.sore .pip{border-radius:0;transform:skewX(-14deg)}
+/* phones: the thumbs own the bottom corners, so speed sits under the place and the map under the menu button */
+.touch .sore #hud:not(.split) #pausebtn{top:var(--st);bottom:auto}
+.touch .sore #hud:not(.split) #map{top:calc(var(--st) + 52px);width:clamp(78px,12cqw,116px);left:auto;transform:none;padding:4px 7px}
+.touch .sore #hud:not(.split) #speed{bottom:auto;top:calc(var(--st) + clamp(80px,11cqw,108px))}
+.touch .sore #speed b{font-size:36px}
+.touch .sore #speed .bars{display:none}
+@container (max-width:620px){.sore #hud:not(.split) #clock{gap:8px;padding:3px 10px}.sore #hud:not(.split) #time{font-size:24px}.sore #hud:not(.split) #lap{font-size:16px;padding-right:8px}}
+/* garage: the same lettering, stat bars in blocks */
+.sore #who h2{font:italic 800 clamp(40px,6.4cqw,76px)/.95 var(--fast);text-transform:uppercase}
+.sore #stats i{border-radius:0;transform:skewX(-14deg);-webkit-mask:repeating-linear-gradient(90deg,#000 0 10px,transparent 10px 13px);mask:repeating-linear-gradient(90deg,#000 0 10px,transparent 10px 13px)}
+.sore #stats b{border-radius:0;background:var(--hot)}
+.sore #go{font:italic 800 30px/1 var(--fast);text-transform:uppercase;background:var(--hot);border-color:var(--hot);border-radius:3px;transform:skewX(-9deg)}
+/* the showroom stands on the street: the canvas is see-through there (kart/garage.js outdoors) */
+.sore canvas#garage{background:#e4bfa6 url(img/pit-teluk.webp) 50% 50%/cover no-repeat}
+.sore #top button:not(#advbtn),.sore #purse{background:var(--plate);border-radius:6px}
+.sore #dock{background:linear-gradient(#16131f00,#16131fc4 45%,#16131ff2)}
+/* story mode writes its goal in the top middle too: under the clock here */
+.sore .adv-hud{top:calc(var(--st) + 54px)}
+.touch .sore .adv-hud{left:50%;transform:translateX(-50%)}
