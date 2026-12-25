@@ -7,7 +7,7 @@
 // - Voices: Nara, Guri, Kelip, Rangga and Si Helm Hitam say gue/lo; Bimo and Baut say aku/kamu.
 // - Kancil breaks at the end of b1 and is back in b5, so nobody drives a Kancil in b2, b3 and b4.
 // - The saboteur leaves a black nut behind ("mur hitam") from b3 on. Rangga looks guilty until b5-5.
-// - Season 2 (b6, b7): the stolen spark plug goes to Kalimantan with Uta, then to the harbour with Komo.
+// - Season 2 (b6, b7): the stolen spark plug goes to Kalimantan with Uta, then to Sumba with Komo.
 //   Uta says aku/kamu, Komo says gue/lo. A new chapter only needs a `track` id from tracks/index.js.
 
 const say = (who) => (text) => ({ who, text });
@@ -291,8 +291,8 @@ export const CHAPTERS = [
         win: [helm('Di laut, sopir angkot gak ada gunanya.')] },
     ],
     outro: [
-      N('Si helm hitam kabur naik rakit. Yang ketinggalan cuma tiket kapal, tujuan Teluk Layang.'),
-      uta('Laut bukan urusanku. Tapi aku kenal yang urusannya laut.'),
+      N('Si helm hitam kabur naik rakit. Yang ketinggalan cuma tiket kapal, tujuan Sumba.'),
+      uta('Sumba bukan trayekku. Tapi aku kenal yang rumahnya deket situ.'),
       nara('Galak gak orangnya?'),
       uta('Gigitnya cuma garis finis. Biasanya.'),
     ],
@@ -300,16 +300,16 @@ export const CHAPTERS = [
 
   // ================================================================== 7. Komo, the harbour
   chapter({
-    id: 'b7', no: 7, title: 'Pinisi Terakhir', driver: 'komo', kart: 'pinisi', track: 'teluk',
+    id: 'b7', no: 7, title: 'Senja di Sumba', driver: 'komo', kart: 'pinisi', track: 'sumba',
     intro: [
-      N('Teluk Layang lagi. Di dermaga, seekor komodo lagi ngelap mobil yang mirip kapal.'),
+      N('Savana Sumba. Di bawah gerbang batu kapur, seekor komodo ngelap mobil yang mirip kapal.'),
       komo('Gue Komo. Ini Pinisi. Lo yang nyari helm hitam? Kapalnya angkat jangkar minggu ini.'),
       guri('Bisa dibantu, gak? Gue bayar pakai delapan tos.'),
       komo('Bisa. Syaratnya gue yang nyetir. Gue gak pernah jadi penumpang.'),
     ],
     levels: [
-      { title: 'Antrean Dermaga', kind: 'race', goal: { place: 3 }, rivals: [RANGGA, NARA, GURI, UTA, KELIP],
-        story: [N('Cuma tiga besar yang boleh masuk dermaga barang. Yang lain antre sampai musim depan.'), komo('Gue gak antre. Gue nyalip.')],
+      { title: 'Antrean Pelabuhan', kind: 'race', goal: { place: 3 }, rivals: [RANGGA, NARA, GURI, UTA, KELIP],
+        story: [N('Cuma tiga besar yang boleh masuk pelabuhan barang. Yang lain antre sampai musim depan.'), komo('Gue gak antre. Gue nyalip.')],
         win: [komo('Kita masuk. Mandornya bilang ada peti kecil emas dititip atas nama nomor nol.')] },
       { title: 'Koin Juru Mudi', kind: 'coins', goal: { coins: 26 }, rivals: [RANGGA, GURI], laps: 3,
         story: [komo('Juru mudi mau bocorin jadwal kapal, asal dompetnya diisi. Pungut koinnya.')],
@@ -318,7 +318,7 @@ export const CHAPTERS = [
         story: [kelip('Awak kapal lapar gampang diajak ngobrol. Gue yang masak, lo yang anter!'), komo('Kuahnya tumpah, gue yang rugi. Gue juga lapar.')],
         win: [kelip('Katanya si helm hitam sering ngobrol sendiri soal bengkel Mbah Karbu. Sedih nadanya.')] },
       { title: 'Sebelum Jangkar Naik', kind: 'time', goal: { pace: 1 }, difficulty: 'ngebut',
-        story: [N('Tali kapal sudah dilepas satu. Jalan pantai satu-satunya cara nyampe ke ujung dermaga.'), komo('Pegang topi lo.')],
+        story: [N('Tali kapal sudah dilepas satu. Cuma jalan savana yang sempat ke ujung dermaga.'), komo('Pegang topi lo.')],
         win: [N('Komo nyampe tepat waktu. Kapalnya batal berangkat, jangkarnya keburu disangkutin Guri.')] },
       { title: 'Balapan Buruh Pelabuhan', kind: 'race', goal: { place: 1 }, rivals: [RANGGA, NARA, UTA], items: false, difficulty: 'ngebut',
         story: [N('Kunci gudang peti dipegang mandor. Dia cuma nurut sama juara balapan buruh.'), komo('Juara satu doang? Kebetulan gue cuma bisa itu.')],
@@ -328,7 +328,7 @@ export const CHAPTERS = [
         win: [helm('Kalah juga. Ambil. Gue capek nyimpen dendam segini lama.')] },
     ],
     outro: [
-      N('Mbah Karbu nyusul ke dermaga bawa dua gelas kopi. Satu disodorin ke si helm hitam.'),
+      N('Mbah Karbu nyusul ke Sumba bawa dua gelas kopi. Satu disodorin ke si helm hitam.'),
       N('Helmnya gak dibuka. Tapi kopinya diambil.'),
       nara('Jadi nama di piala itu nambah satu?'),
       baut('Aku udah pesan plakat baru. Diskon, soalnya salah ketik sedikit.'),

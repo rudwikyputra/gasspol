@@ -18,6 +18,7 @@ export const CATALOG = {
   // tracks that have to be opened; every track not listed here is open to everyone
   tracks: [
     { id: 'hutan', name: 'Hutan Kalimantan', chapter: 'b6', price: 800 },
+    { id: 'sumba', name: 'Savana Sumba', chapter: 'b7', price: 800 },
   ],
   karts: inSlot('kart', [
     { id: 'kancil', name: 'Kancil', price: 0, about: 'Mobil pertama kamu. Lincah dan gampang diajak belok.' },

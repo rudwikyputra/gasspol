@@ -24,7 +24,7 @@ KODEPERTAMA=driver:uta,track:hutan; KODEKEDUA=semua
 |---|---|
 | `driver:guri` `driver:bimo` `driver:kelip` `driver:rangga` `driver:baut` `driver:uta` `driver:komo` | pembalap |
 | `kart:ombak` `kart:badai` `kart:gerobak` `kart:bajaj` `kart:becak` `kart:angkot` `kart:pinisi` | mobil |
-| `track:hutan` | map |
+| `track:hutan` `track:sumba` | map |
 | `semua` | semua pembalap, mobil, dan map |
 
 Voucher tidak membuka level cerita, koin, atau cat dan baju.

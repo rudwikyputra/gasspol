@@ -10,7 +10,7 @@ const RACES = ['race', 'time', 'coins'], BONUS = ['lava', 'bakso', 'chase'];
 const PLAN = [ // chapter, races, bonus, who drives what where, who waits in the duel
   ['b1', 4, null, 'nara', 'kancil', 'sawah', 'rangga'], ['b2', 6, null, 'guri', 'ombak', 'teluk', 'rangga'], ['b3', 6, 'lava', 'bimo', 'badai', 'merapi', 'rangga'],
   ['b4', 8, 'bakso', 'kelip', 'gerobak', 'beku', 'Si Helm Hitam'], ['b5', 8, 'chase', 'nara', 'kancil', 'jakarta', 'rangga'],
-  ['b6', 4, 'chase', 'uta', 'angkot', 'hutan', 'Si Helm Hitam'], ['b7', 4, 'bakso', 'komo', 'pinisi', 'teluk', 'Si Helm Hitam'],
+  ['b6', 4, 'chase', 'uta', 'angkot', 'hutan', 'Si Helm Hitam'], ['b7', 4, 'bakso', 'komo', 'pinisi', 'sumba', 'Si Helm Hitam'],
 ];
 const each = (f) => { for (const l of LEVELS) f(l, l.id); };
 

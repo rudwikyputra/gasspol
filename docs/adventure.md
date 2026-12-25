@@ -13,7 +13,7 @@ Bengkel tempat Nara bekerja mau ditutup. Hanya hadiah juara piala keliling (pial
 5. `b5` Nara, `kancil`, `jakarta`: 8 balapan + bonus `chase` di tengah + 1 duel final (`rangga`). Rangga ternyata ikut disabot; di akhir Si Helm Hitam muncul.
 
 6. `b6` Uta, `angkot`, `hutan` (musim 2): 4 balapan + bonus `chase` + 1 duel (Helm Hitam). Jejak busi ke rimba.
-7. `b7` Komo, `pinisi`, `teluk` (musim 2): 4 balapan + bonus `bakso` + 1 duel (Helm Hitam). Busi direbut kembali di pelabuhan.
+7. `b7` Komo, `pinisi`, `sumba` (musim 2): 4 balapan + bonus `bakso` + 1 duel (Helm Hitam). Busi direbut kembali di Sumba.
 
 Total 52 level. Balapan dalam satu bab boleh mampir ke lintasan bab sebelumnya (tidak boleh lintasan bab yang belum dibuka).
 
