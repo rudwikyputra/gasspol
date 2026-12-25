@@ -8,12 +8,18 @@ compatibility_date = "2026-12-01"
 ALLOWED_ORIGINS = "https://rudwikyputra.github.io"
 
 [durable_objects]
-bindings = [{ name = "ROOMS", class_name = "Room" }]
+bindings = [{ name = "ROOMS", class_name = "Room" }, { name = "ACCOUNTS", class_name = "Account" }]
 
 # the free plan only has SQLite-backed Durable Objects
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["Room"]
+
+# optional accounts. Login stays off until GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET and SESSION_SECRET
+# are set as secrets on the Worker (docs/akun.md)
+[[migrations]]
+tag = "v2"
+new_sqlite_classes = ["Account"]
 
 # Workers Builds runs "wrangler preview" for other branches, and that needs its own settings here.
 [previews.vars]
@@ -22,3 +28,7 @@ ALLOWED_ORIGINS = "https://rudwikyputra.github.io"
 [[previews.durable_objects.bindings]]
 name = "ROOMS"
 class_name = "Room"
+
+[[previews.durable_objects.bindings]]
+name = "ACCOUNTS"
+class_name = "Account"

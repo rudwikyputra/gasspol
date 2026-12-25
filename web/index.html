@@ -128,6 +128,8 @@ p.line.small{margin:0}
 #code{font-size:44px;letter-spacing:.14em;line-height:1}
 #how{margin:6px 0;font-size:14px}#link{text-align:left;word-break:break-all;user-select:text;-webkit-user-select:text}
 .dot{width:16px;height:16px;border-radius:50%;align-self:center}
+#akun{display:grid;gap:8px;border-top:1px solid var(--line);padding-top:10px}#akun-tamu{display:grid;gap:6px;justify-items:center}#akun-masuk{display:grid;gap:8px}#akun a{color:var(--ice)}#akun-status:empty{display:none}#masuk:disabled{opacity:.55;cursor:default}
+#akun-nama{font:800 16px Nunito,system-ui,sans-serif;color:var(--night);background:var(--ice);border:0;border-radius:13px;min-height:44px;padding:0 14px;width:180px}
 #myname{font:800 17px Nunito,system-ui,sans-serif;color:var(--night);background:var(--ice);border:0;border-radius:13px;min-height:44px;padding:0 14px;width:170px}
 button:disabled{opacity:.5;cursor:default}
 @container (max-height:520px){.card.wide{padding:12px;gap:8px}.card.wide h2{font-size:26px}#qr{width:150px}#code{font-size:32px}}
@@ -222,6 +224,11 @@ li.me{background:var(--lamp);color:#1d1030}
     <div class="opt" id="diffrow"><span>Lawan</span><div class="seg" id="diffs" role="group" aria-label="Tingkat lawan"><button data-diff="santai">Santai</button><button data-diff="normal">Normal</button><button data-diff="ngebut">Ngebut</button></div></div>
     <div class="opt"><span>Grafis</span><div class="seg" role="group" aria-label="Grafis"><button data-gfx="auto">Otomatis</button><button data-gfx="ringan">Ringan</button><button data-gfx="tinggi">Tinggi</button></div></div>
     <div class="line"><button data-set="sound">Suara</button><button data-set="music">Musik</button><button data-set="fps">Tampilkan fps</button></div>
+    <div id="akun" hidden>
+      <div id="akun-tamu"><button id="masuk">Masuk pakai Google</button><p class="small">Biar progres nggak hilang dan bisa lanjut di HP lain. Tanpa masuk juga tetap bisa main. <a href="privasi.html" target="_blank" rel="noopener">Privasi</a></p></div>
+      <div id="akun-masuk" hidden><label class="opt"><span>Nama pembalap</span><input id="akun-nama" maxlength="14" autocomplete="off" placeholder="Namamu"></label><div class="line"><button id="keluar">Keluar</button><button id="hapus">Hapus akun</button></div></div>
+      <p class="small" id="akun-status" role="status"></p>
+    </div>
     <button class="primary" data-close>Tutup</button>
   </div>
 </div>

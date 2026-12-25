@@ -17,6 +17,8 @@ import { CHAPTERS, LEVELS } from './adventure/chapters.js';
 import { judge, hudFor } from './adventure/goals.js';
 import { createAdventureUI } from './adventure/ui.js';
 import { createShopUI } from './adventure/shop-ui.js';
+import { createAccount, accountBase } from './akun.js';
+import { RELAY } from './config.js';
 import { setSore, speedo } from './hud-sore.js';
 
 const $ = (id) => document.getElementById(id);
@@ -35,7 +37,8 @@ const store = {
   set(k, v) { try { localStorage.setItem('kart-es:' + k, JSON.stringify(v)); } catch { /* private mode */ } },
 };
 const pickFrom = (v, list, d) => (list.includes(v) ? v : d);
-const career = createProgress(store);
+let account = null; // optional login (akun.js); every change to the progress is offered to it
+const career = createProgress({ get: store.get, set: (k, v) => { store.set(k, v); account?.changed(); } });
 const state = { driver: 'nara', kart: 'kancil', diff: 'normal', track: TRACKS[0].id, gfx: 'auto', sound: true, music: true, fps: true };
 function restore(saved) {
   Object.assign(state, store.get('pilihan', {}), saved || {});
@@ -565,6 +568,7 @@ function finishLevel() {
   const card = () => adv.showResult({ level: lv, verdict: v, reward }, {
     onNext: next ? () => playLevel(next) : undefined,
     onRetry: () => startLevel(lv),
+    note: loginOn && !account.signedIn() && reward?.newStars > 0 ? 'Progres cuma ada di HP ini. Masuk lewat Menu biar nggak hilang.' : '',
     onMap: () => { toGarage(); openMap(lv); },
   });
   if (!v.passed) return card();
@@ -613,7 +617,7 @@ const tile = (k, x) => `<button type="button" data-${k}="${x.id}" aria-pressed="
 $('tracks').innerHTML = TRACKS.map((t) => `<button type="button" data-track="${t.id}" aria-pressed="false"><img src="img/track/${t.id}.webp" alt="" width="640" height="360"><b>${t.name}</b><small>${t.rules.laps || LAPS} lap</small></button>`).join('');
 /* the two sheets over the garage */
 const closeSheets = () => { $('menu').hidden = $('tracksheet').hidden = true; };
-function openSheet(id) { closeSheets(); showSound(); $(id).hidden = false; $(id).querySelector('[aria-pressed=true]')?.focus(); }
+function openSheet(id) { closeSheets(); showSound(); disarm(); notice = ''; showAccount(); $(id).hidden = false; $(id).querySelector('[aria-pressed=true]')?.focus(); }
 for (const id of ['menu', 'tracksheet']) $(id).addEventListener('click', (e) => { if (e.target === $(id)) closeSheets(); });
 addEventListener('keydown', (e) => { if (e.code === 'Escape' && screen === 'garage') closeSheets(); });
 // shop karts join the row once they are yours
@@ -634,6 +638,7 @@ document.addEventListener('click', (e) => {
   if (b.id === 'shopbtn' && screen === 'garage') openShop(false);
   if (b.id === 'trackbtn') openSheet('tracksheet');
   if ('close' in b.dataset) closeSheets();
+  if (['masuk', 'keluar', 'hapus'].includes(b.id)) accountPress(b.id);
   if (b.dataset.gfx) setGfx(b.dataset.gfx);
   if (b.id === 'go') { if (joining) joinRoom(); else if (hosting()) openLobby(); else startRace(); }
   if (b.id === 'again') startRace();
@@ -664,14 +669,74 @@ new ResizeObserver(() => { if (screen === 'garage') sizeGarage(); }).observe($('
 document.body.classList.toggle('touch', coarse);
 addEventListener('touchstart', () => document.body.classList.add('touch'), { once: true, passive: true });
 
+/* ---------- optional account ---------- */
+let loginOn = false, armed = null; // armed: a button that asked "sure?" and waits for a second press
+account = createAccount({
+  base: accountBase(RELAY), storage: store, onChange: showAccount, go: (url) => location.assign(url),
+  progress: { snapshot: () => career.snapshot(), reload: () => career.reload(), replace: (data) => { career.replace(data); progressArrived(); } },
+});
+const SAVED = { menyimpan: 'Menyimpan progres…', tersimpan: 'Progres tersimpan di akun.', gagal: 'Belum tersimpan. Cek koneksi internet.', habis: 'Sesi masuk udah habis. Masuk lagi ya.', hilang: 'Akun ini udah dihapus. Progres di HP ini tetap ada.' };
+let notice = ''; // the answer to the last thing pressed, until the menu is opened again
+function showAccount(message) {
+  const inside = account.signedIn();
+  $('akun').hidden = !!joining || (!loginOn && !inside);
+  $('akun-tamu').hidden = inside; $('akun-masuk').hidden = !inside;
+  $('masuk').disabled = together(); // logging in leaves the page, which would close the room
+  if (document.activeElement !== $('akun-nama')) $('akun-nama').value = account.name();
+  if (typeof message === 'string') notice = message;
+  $('akun-status').textContent = typeof message === 'string' ? message : SAVED[account.status()] || notice;
+}
+function disarm() { armed = null; $('keluar').textContent = 'Keluar'; $('hapus').textContent = 'Hapus akun'; }
+/* stars, coins and things from another device: the garage must show them */
+async function progressArrived() {
+  if (joining || screen !== 'garage' || !stage || shop.open) return;
+  if (!career.driverUnlocked(state.driver)) state.driver = 'nara';
+  if (career.kartState(state.kart) !== 'owned') state.kart = 'kancil';
+  renderTiles(); showPick();
+  for (const { id } of [...rowKarts(), { id: state.driver }]) await ensureModel(id);
+  if (screen !== 'garage' || shop.open) return;
+  stage.setDriver(state.driver); stage.setKart(state.kart); stage.setLook(career.look(state.driver, state.kart)); showPick();
+}
+// the one-time login code only lasts two minutes, so it is used before the garage has loaded
+const returning = joining ? Promise.resolve(null) : account.finish(location.hash);
+if (/^#masuk/.test(location.hash)) history.replaceState(null, '', location.pathname + location.search);
+async function startAccount() {
+  if (joining) { account.sync(); return; }
+  const back = await returning;
+  loginOn = await account.available(); showAccount();
+  if (back === 'gagal') { openSheet('menu'); showAccount('Gagal masuk. Coba lagi.'); }
+  if (back === 'masuk') openSheet('menu');
+  await account.sync();
+}
+async function accountPress(id) {
+  if (id === 'masuk') return account.login(location.origin + location.pathname);
+  if (id === 'keluar') {
+    const force = armed === 'keluar'; disarm();
+    if (!(await account.logout(force))) { armed = 'keluar'; $('keluar').textContent = 'Tetap keluar'; showAccount('Belum tersimpan di akun. Kalau tetap keluar, perubahan terakhir hilang.'); }
+    else showAccount('Kamu udah keluar. Progresmu aman di akun, masuk lagi buat ambil.');
+  }
+  if (id === 'hapus') {
+    if (armed !== 'hapus') { disarm(); armed = 'hapus'; $('hapus').textContent = 'Yakin hapus? Tekan lagi'; return; }
+    disarm(); showAccount(await account.remove() ? 'Akun udah dihapus. Progres di HP ini tetap ada.' : 'Gagal menghapus. Coba lagi.');
+  }
+}
+$('akun-nama').addEventListener('change', async () => {
+  const name = $('akun-nama').value.trim();
+  if (await account.rename(name)) { if (name) store.set('nama', name); } else showAccount('Nama belum tersimpan. Coba lagi.');
+});
+addEventListener('online', () => account.sync());
+// another tab of the game saved, logged in or logged out
+addEventListener('storage', (e) => { if (e.key === 'kart-es:adventure') { career.reload(); progressArrived(); } else if (e.key === 'kart-es:akun') showAccount(); });
+document.addEventListener('visibilitychange', () => { account.sync(); }); // save on the way out, fetch on the way back
+
 /* The preview page has no room server, so the button only shows when there is one. */
 async function offerParty() {
-  if (joining) { $('go').textContent = 'Gabung'; $('myname').hidden = false; $('myname').value = store.get('nama', ''); $('diffrow').hidden = $('trackbtn').hidden = $('advbtn').hidden = $('shopbtn').hidden = true; return; }
+  if (joining) { $('go').textContent = 'Gabung'; $('myname').hidden = false; $('myname').value = store.get('nama', '') || account.name(); $('diffrow').hidden = $('trackbtn').hidden = $('advbtn').hidden = $('shopbtn').hidden = true; return; }
   server = await available(); $('party').hidden = !server;
 }
 const hot = window.claude?.hot; hot?.snapshot?.(() => ({ ...state }));
 let booted = false;
-const boot = (saved) => { if (booted) return; booted = true; restore(saved); useTrack(state.track); offerParty(); startGarage().catch((e) => { console.error(e); fail('Ada yang gagal dimuat. Coba muat ulang halaman ini.'); }); };
+const boot = (saved) => { if (booted) return; booted = true; restore(saved); useTrack(state.track); offerParty(); startGarage().then(startAccount).catch((e) => { console.error(e); fail('Ada yang gagal dimuat. Coba muat ulang halaman ini.'); }); };
 if (hot?.ready) hot.ready(boot); else boot(hot?.data);
 
 /* a small window into the game for automated checks */

@@ -1,13 +1,18 @@
 // The same room relay as server/server.js, on Cloudflare: one Durable Object per room code.
 // It only passes messages on; the race runs on the screen that opened the room. See docs/adr/0005.
+// The same Worker also keeps the optional accounts (cloudflare/akun.js, docs/adr/0006).
 //   cd cloudflare && npx wrangler deploy
 import { createRooms } from '../server/rooms.js';
+import { handleAccount, isAccountPath } from './akun.js';
+
+export { Account } from './akun.js';
 
 const PER_SECOND = 200, MAX_BYTES = 32 * 1024, IDLE = 15 * 60 * 1000;
 
 export default {
   fetch(request, env) {
     const path = new URL(request.url).pathname, found = path.match(/^\/ws\/([A-HJ-NP-Z]{4})$/);
+    if (isAccountPath(path)) return handleAccount(request, env);
     if (!found) return new Response('Gasspol relay', { status: path === '/' ? 200 : 404 });
     if (request.headers.get('Upgrade') !== 'websocket') return new Response('websocket only', { status: 426 });
     // only our own game pages may use (and use up) this relay

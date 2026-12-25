@@ -167,6 +167,11 @@ export function createProgress(storage, levels = LEVELS) {
   }
 
   return {
+    /** The whole progress as plain data, and putting one back (used to keep it in an account). */
+    snapshot: () => structuredClone(state),
+    replace(raw) { state = clean(raw, levels); save(); },
+    /** Reads storage again: another tab of the game may have saved since. */
+    reload() { const raw = storage.get(KEY, null); if (raw) state = clean(raw, levels); },
     coins: () => state.coins, totalStars, levelStars, isOpen,
     /** First open level not passed yet, or null when the story is finished. */
     nextLevel: () => levels.find((l) => !levelStars(l.id)) || null,
