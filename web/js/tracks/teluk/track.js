@@ -6,13 +6,18 @@ export const path = makePath(P);
 export const HALF = 6.1; // half the road; karts may go 5.8 to each side
 export const LAGOON = { x: -72, z: -18, r: 25 };
 export const START = 1.2; // the gate
+// the beach street along the start straight, in metres before and after the start line (town.js draws it)
+export const TOWN = [-84, 96];
 const L = path.LEN;
 // the lap is shorter than Puncak Beku's, so there is one more of them
-export const rules = { ...path.rules({ start: START, pads: [[44, 2.4], [L * 0.30, -2.2], [L * 0.47, 2.2], [L * 0.69, -2]], boxes: [95, L * 0.42, L * 0.78] }), laps: 4 };
+export const rules = { ...path.rules({ start: START, pads: [[44, 2.4], [L * 0.30, -2.2], [L * 0.47, 2.2], [L * 0.69, -2]], boxes: [95, L * 0.42, L * 0.78] }), laps: 4,
+  // shop houses and the sea wall line the street, so there is no driving off the road there
+  walls: [[L + START + TOWN[0] - 2, START + TOWN[1] + 2]] };
 
 export default {
   id: 'teluk',
   name: 'Teluk Layang',
+  look: 'sore', // the slanted race screen (hud-sore.js)
   rules,
   F: path.F,
   shortcuts: [{ points: across(path.F, path.LEN, 190, 354), ground: true, color: 0xb98a55, trim: 0xfff0c8 }],

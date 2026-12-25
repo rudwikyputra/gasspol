@@ -19,6 +19,7 @@
 | `exposure` | opsional: terang tampilan penuh (bawaan 1.18) |
 | `bloom`, `tint` | `[kuat, radius, ambang]`, warna bayangan di tampilan penuh |
 | `itemLook` | opsional: `{box, edge, ball, mine}` warna peti dan item |
+| `cine` | opsional: `true` menambah blur saat ngebut, silau matahari (tampilan penuh), dan jejak cahaya di roda |
 | `filmic` | opsional: `false` kalau warna sudah jadi dan tidak perlu kurva film di tampilan penuh |
 | `racer` | `{snow}` salju menempel di kart atau tidak |
 | `setLevel(L)` | pasang tampilan ringan (`L.lite`) atau penuh |
@@ -30,6 +31,8 @@
 - Keluar jalan bikin kart makin pelan, sampai batas `LIMIT` (18 m dari tengah). Tidak ada tembok, kecuali di rentang yang disebut `rules.walls = [[s0, s1], ...]` (jembatan, terowongan, gang sempit): di situ batasnya `WALL` (5,8 m). `scenery` jangan menaruh benda padat di pinggir jalan di luar rentang itu, karena kart menembusnya.
 - Jalan pintas: `shortcuts: [{ points, ground, color, trim }]` di `track.js`. `points` = titik `[x, y, z]` dari jalan ke jalan; `across(F, LEN, dariS, keS)` di `path.js` membuatkannya. Masuknya lewat sisi luar jalan di titik awal (ada panah), lebarnya `2 × LANE` dan bertembok.
 - `ground: true`: mesin yang menggambar lajurnya (`web/js/cuts.js`); tanah dan pohon harus minggir pakai `nearCuts(rules.cuts, x, z)`. Tanpa `ground`, `scenery` menggambar lajurnya sendiri (mesin tetap menaruh panah di jalan utama).
+
+Di `track.js`, `look: 'sore'` memakai layar balapan dan garasi gaya sore (`web/js/hud-sore.js`).
 
 Contoh: `tracks/beku/` (Puncak Beku, memakai berkas lama). Lintasan harus orisinal dan benar di dua tampilan.
 `npm test` mengecek tiap lintasan bisa diselesaikan bot, jalannya tidak menabrak diri sendiri, dan tiap jalan pintas bisa dimasuki, lebih pendek, dan keluar lagi.

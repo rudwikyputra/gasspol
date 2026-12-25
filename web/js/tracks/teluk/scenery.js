@@ -4,13 +4,14 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { rng } from '../../common.js';
 import { unpack, sculptMaterial } from './kit.js';
-import { path, rules, HALF } from './track.js';
+import { path, rules, HALF, START, TOWN } from './track.js';
 import { buildRoad, buildGround, HILL, hillRaw, noise, smooth } from './island.js';
 import { palm, leafy, bigLeaf, grassTuft, featherFlag, plantMaterial, wind, Geo } from './plants.js';
 import { drawBanner } from './banner.js';
+import { buildTown } from './town.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), C = h => new THREE.Color(h);
-const SUN = V(-.66, .44, .62).normalize();
+const SUN = V(.76, .34, .55).normalize(); // low, ahead of the start straight and out over the sea: long shadows
 // noise comes from one small repeating picture made at start-up, so each lookup is a single read
 const NOISE = `
   uniform sampler2D uN;
@@ -26,15 +27,41 @@ const SKY = `
   uniform vec3 uSun;
   vec3 skyCol(vec3 d){
     float y = max(d.y, 0.); vec2 a = normalize(d.xz + vec2(1.3e-4, 1e-4)), b = normalize(uSun.xz); float toSun = clamp(.5 + .5 * dot(a, b), 0., 1.);
-    vec3 zen = vec3(.035, .245, .60), mid = vec3(.17, .56, .80), hor = mix(vec3(.62, .84, .88), vec3(1.05, .74, .48), pow(toSun, 1.6));
-    vec3 c = mix(hor, mid, smoothstep(0., .20, y)); c = mix(c, zen, smoothstep(.18, .85, y));
-    float s = clamp(dot(d, uSun), 0., 1.); c += vec3(1., .62, .30) * (.34 * pow(s, 7.) + .5 * pow(s, 60.)); return c; }`;
+    vec3 zen = vec3(.040, .200, .540), mid = vec3(.200, .490, .790), hor = mix(vec3(.64, .72, .86), vec3(1.16, .70, .38), pow(toSun, 1.5));
+    vec3 c = mix(hor, mid, smoothstep(0., .24, y)); c = mix(c, zen, smoothstep(.20, .80, y));
+    c = mix(c, vec3(1.08, .80, .50), pow(toSun, 3.) * (1. - smoothstep(0., .40, y)) * .6);
+    float s = clamp(dot(d, uSun), 0., 1.); c += vec3(1., .55, .22) * (.30 * pow(s, 6.) + .55 * pow(s, 50.)); return c; }`;
+/* Painted clouds, only on the sky itself: flat lit and shaded faces with a brushed edge, a bank of
+   big ones on the horizon and hazy far islands under them. 5.093 = one turn of the noise picture. */
+const CLOUDS = `
+  vec3 clouds(vec3 d, vec3 c){
+    if (d.y < 0.) return c;
+    vec2 a = normalize(d.xz + vec2(1.3e-4, 1e-4)), b = normalize(uSun.xz); float toSun = clamp(.5 + .5 * dot(a, b), 0., 1.), az = atan(d.z, d.x) * 5.0930;
+    vec3 lit = mix(vec3(1.06, .98, .94), vec3(1.45, 1.00, .60), pow(toSun, 2.)), shade = mix(vec3(.46, .52, .78), vec3(.86, .60, .60), pow(toSun, 2.));
+    // high brushed clouds
+    vec2 p = d.xz / (d.y + .20); float w = fbm(p * 3.1) - .5;
+    vec2 q = p * vec2(1.25, 2.1) + vec2(w * 1.3, w * .8);
+    float n = fbm(q) * .72 + vn(q * .55 + 9.) * .28, edge = fbm(q * 4.3) - .5, m = smoothstep(.555, .600, n + edge * .14);
+    float n2 = fbm(q - b * .16) * .72 + vn((q - b * .16) * .55 + 9.) * .28;
+    vec3 cc = mix(shade, lit, smoothstep(-.015, .035, n - n2));
+    c = mix(c, cc, m * .93 * smoothstep(.035, .16, d.y));
+    c = mix(c, lit, smoothstep(.60, .80, fbm(p * vec2(.5, 3.6) + 17.)) * .30 * smoothstep(.05, .25, d.y) * (1. - m));
+    // big cumulus standing on the horizon
+    float puff = fbm(vec2(az * 3., d.y * 26.)) - .5, hill = vn(vec2(az, 2.5));
+    float top = .030 + .20 * smoothstep(.40, .80, hill) + .055 * fbm(vec2(az * 4., 7.5));
+    float bank = smoothstep(.006, -.006, d.y - top - puff * .075);
+    float face = smoothstep(-.02, .05, d.y - top * .55 + puff * .09);
+    c = mix(c, mix(shade, lit, face), bank * .88 * smoothstep(.0, .035, d.y));
+    // far islands in the haze
+    float ridge = .058 * smoothstep(.46, .78, vn(vec2(az * 2., 11.5))) + .010 * fbm(vec2(az * 9., 3.));
+    c = mix(c, mix(vec3(.46, .50, .72), vec3(.82, .54, .46), pow(toSun, 2.)), smoothstep(.002, -.002, d.y - ridge) * .82);
+    return c; }`;
 // soft sky light for matte things: the sky averaged once into four colours, in place of reading the sky picture per pixel
 const AMB = { value: [V(), V(), V(), V()] };
 function averageSky() {
   const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t), sm = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); }, n = 6000, out = AMB.value; out.forEach(v => v.set(0, 0, 0)); const sl = Math.hypot(SUN.x, SUN.z);
   for (let i = 0; i < n; i++) { const y = 1 - 2 * (i + .5) / n, q = Math.sqrt(1 - y * y), a = i * 2.399963, x = q * Math.cos(a), z = q * Math.sin(a), yy = Math.max(y, 0), l = Math.hypot(x, z) || 1, ts = Math.min(1, Math.max(0, .5 + .5 * (x * SUN.x + z * SUN.z) / l / sl)), sd = Math.min(1, Math.max(0, x * SUN.x + y * SUN.y + z * SUN.z));
-    let c = mix(mix([.62, .84, .88], [1.05, .74, .48], ts ** 1.6), [.17, .56, .80], sm(0, .20, yy)); c = mix(c, [.035, .245, .60], sm(.18, .85, yy)); const g = .34 * sd ** 7 + .5 * sd ** 60, k = sd ** 260; c = [c[0] + g + 5 * k, c[1] + .62 * g + 3.6 * k, c[2] + .30 * g + 2 * k]; c = mix([.36, .35, .20], c, sm(-.10, .02, y));
+    let c = mix(mix([.64, .72, .86], [1.16, .70, .38], ts ** 1.5), [.20, .49, .79], sm(0, .24, yy)); c = mix(c, [.040, .200, .540], sm(.20, .80, yy)); const g = .30 * sd ** 6 + .55 * sd ** 50, k = sd ** 260; c = [c[0] + g + 5 * k, c[1] + .55 * g + 3.2 * k, c[2] + .22 * g + 1.6 * k]; c = mix([.34, .28, .22], c, sm(-.10, .02, y));
     [1, 2 * x, 2 * y, 2 * z].forEach((w, m) => { out[m].x += c[0] * w / n; out[m].y += c[1] * w / n; out[m].z += c[2] * w / n; }); }
 }
 function softSky(m) { const f = m.onBeforeCompile, key = m.customProgramCacheKey(); m.onBeforeCompile = (s, r) => { f.call(m, s, r); s.uniforms.uAmb = AMB; s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uAmb[4];').replace('#include <lights_fragment_maps>', `
@@ -64,7 +91,7 @@ function groundShade(m, half) {
    sun, still shadow and sky light are added here in one line. */
 function sunlit(m, half) {
   const shaded = groundShade(m, half), f = shaded.onBeforeCompile, key = shaded.customProgramCacheKey();
-  const sunLight = new THREE.Color('#ffd091').multiplyScalar(4.5 / Math.PI), skyLight = new THREE.Color(0.62, 0.74, 0.92).multiplyScalar(0.9 / Math.PI);
+  const sunLight = new THREE.Color('#ffb766').multiplyScalar(6.2 / Math.PI), skyLight = new THREE.Color(0.60, 0.62, 0.98).multiplyScalar(1.0 / Math.PI);
   m.onBeforeCompile = (s, r) => {
     f.call(m, s, r); Object.assign(s.uniforms, { uLit: { value: sunLight }, uFill: { value: skyLight }, uTo: { value: SUN } });
     const up = s.vertexShader.includes('varying vec3 vN2') ? 'normalize(vN2)' : 'vec3(0., 1., 0.)';
@@ -83,7 +110,7 @@ export async function createScenery({ scene, renderer, q, progress, wait }) {
   if (document.fonts) await Promise.race([document.fonts.load('60px "Lilita One"').catch(() => 0), new Promise((r) => setTimeout(r, 1500))]);
   drawBanner(bannerCanvas);
   makeNoise(); averageSky(); textures.push(NT.value);
-  scene.fog = new THREE.Fog('#bfdcdf', 90, 900);
+  scene.fog = new THREE.Fog('#e4bfa6', 60, 640); // warm haze
 
   const pair = (key, params, fn) => {
     const full = softSky(groundShade(hook(new THREE.MeshStandardMaterial(params), key, fn), HALFMAP));
@@ -93,9 +120,24 @@ export async function createScenery({ scene, renderer, q, progress, wait }) {
   const plant = (o) => { const full = softSky(plantMaterial(o)); swap.set(full, plantMaterial({ ...o, light: true })); return full; };
 
   /* ---- sky, light ---- */
-  const skyMat = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { uSun: { value: SUN } },
+  /* The painted sky doesn't move, so it is painted once into a picture at the start; drawing the sky is
+     then one read per pixel. Across = the compass, up = height, with most rows near the horizon. */
+  const skyPic = new THREE.WebGLRenderTarget(small ? 1536 : 2048, small ? 512 : 768, { type: THREE.HalfFloatType, depthBuffer: false });
+  skyPic.texture.wrapS = THREE.RepeatWrapping;
+  {
+    const paint = new THREE.ShaderMaterial({ uniforms: { uSun: { value: SUN }, uN: NT }, depthTest: false,
+      vertexShader: 'varying vec2 vU; void main(){ vU = uv; gl_Position = vec4(position.xy, 0., 1.); }',
+      fragmentShader: `varying vec2 vU; ${NOISE} ${SKY} ${CLOUDS}
+        void main(){ float a = (vU.x - .5) * 6.2831853, y = vU.y * vU.y * 1.06 - .06; vec3 d = vec3(cos(a) * sqrt(1. - y * y), y, sin(a) * sqrt(1. - y * y));
+          vec3 c = clouds(d, skyCol(d)); float s = dot(d, uSun); c += vec3(6., 4.2, 2.2) * smoothstep(.9984, .9992, s); gl_FragColor = vec4(c, 1.); }` });
+    const flat = new THREE.Scene(), quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), paint); quad.frustumCulled = false; flat.add(quad);
+    const tone = renderer.toneMapping; renderer.toneMapping = THREE.NoToneMapping;
+    renderer.setRenderTarget(skyPic); renderer.render(flat, new THREE.Camera()); renderer.setRenderTarget(null); renderer.toneMapping = tone;
+    paint.dispose(); quad.geometry.dispose(); textures.push(skyPic);
+  }
+  const skyMat = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { uSky: { value: skyPic.texture } },
     vertexShader: 'varying vec3 vD; void main(){ vD = position; vec4 p = projectionMatrix * vec4(mat3(modelViewMatrix) * position, 1.); gl_Position = p.xyww; }',
-    fragmentShader: `varying vec3 vD; ${SKY} void main(){ vec3 d = normalize(vD); vec3 c = skyCol(d); float s = dot(d, uSun); c += vec3(6., 4.6, 2.8) * smoothstep(.9988, .9994, s); gl_FragColor = vec4(c, 1.);
+    fragmentShader: `varying vec3 vD; uniform sampler2D uSky; void main(){ vec3 d = normalize(vD); vec2 u = vec2(atan(d.z, d.x) / 6.2831853 + .5, sqrt(clamp((d.y + .06) / 1.06, 0., 1.))); gl_FragColor = vec4(texture2D(uSky, u).rgb, 1.);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
     }` });
@@ -103,11 +145,11 @@ export async function createScenery({ scene, renderer, q, progress, wait }) {
   let env;
   {
     const es = new THREE.Scene(), em = new THREE.ShaderMaterial({ side: THREE.BackSide, uniforms: { uSun: { value: SUN } }, vertexShader: 'varying vec3 vD; void main(){ vD = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
-      fragmentShader: `varying vec3 vD; ${SKY} void main(){ vec3 d = normalize(vD); vec3 c = skyCol(d) + vec3(5., 3.6, 2.) * pow(clamp(dot(d, uSun), 0., 1.), 260.); vec3 g = mix(vec3(.30, .34, .16), vec3(.42, .36, .24), .5); gl_FragColor = vec4(mix(g, c, smoothstep(-.10, .02, d.y)), 1.); }` });
+      fragmentShader: `varying vec3 vD; ${SKY} void main(){ vec3 d = normalize(vD); vec3 c = skyCol(d) + vec3(5., 3.6, 2.) * pow(clamp(dot(d, uSun), 0., 1.), 260.); vec3 g = vec3(.36, .29, .21); gl_FragColor = vec4(mix(g, c, smoothstep(-.10, .02, d.y)), 1.); }` });
     const ball = new THREE.Mesh(new THREE.SphereGeometry(10, 32, 16), em); es.add(ball);
     const pm = new THREE.PMREMGenerator(renderer); env = pm.fromScene(es, .03); scene.environment = env.texture; scene.environmentIntensity = .95; pm.dispose(); ball.geometry.dispose(); em.dispose();
   }
-  const sun = new THREE.DirectionalLight('#ffd091', 4.5); // shadows from this one are only the karts'
+  const sun = new THREE.DirectionalLight('#ffb766', 6.2); // shadows from this one are only the karts'
   sun.position.copy(SUN).multiplyScalar(200); Object.assign(sun.shadow.camera, { left: -26, right: 26, top: 26, bottom: -26, near: 120, far: 280 }); sun.shadow.bias = -.0008; sun.shadow.normalBias = .03; sun.shadow.radius = 2.5;
   scene.add(sun, sun.target);
   progress(0.2, 'Membentuk pulau'); await wait();
@@ -179,15 +221,16 @@ export async function createScenery({ scene, renderer, q, progress, wait }) {
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec2 vR; uniform float uL; ${NOISE}`)
       .replace('#include <color_fragment>', `
       float ax = abs(vR.x), a1 = fbm(vR * vec2(.5, .13)), a2 = fbm(vR * 1.7), a3 = vn(vR * 16.), a4 = vn(vR * 34.);
-      vec3 c = mix(vec3(.235, .185, .215), vec3(.355, .285, .30), a1 * .7 + a2 * .45); c *= .93 + .09 * a3 + .06 * a4; c = c * vec3(1.18, 1.05, 1.06);
+      vec3 c = mix(vec3(.100, .103, .128), vec3(.185, .172, .188), a1 * .7 + a2 * .45); c *= .86 + .16 * a3 + .12 * a4;
       float rut = exp(-pow((ax - 1.25 - .25 * sin(vR.y * .05)) / .42, 2.)); c *= 1. - .26 * rut * (.5 + .7 * a1);
       float skid = smoothstep(.62, .74, vn(vec2(vR.x * 2.4 + sin(vR.y * .07) * 1.6, vR.y * .035))) * smoothstep(.35, .6, vn(vec2(vR.x * 9., vR.y * .3))); c *= 1. - .34 * skid;
       float wear = smoothstep(.30, .50, a2 + .25 * a3); vec3 paint = vec3(1., .90, .70);
-      float dash = step(ax, .10) * step(fract(vR.y / 6.), .5); float edge = smoothstep(.02, 0., abs(ax - 4.72) - .09); c = mix(c, paint, max(dash, edge) * wear * .88);
+      float mid = smoothstep(.02, 0., abs(ax - .17) - .065); float edge = smoothstep(.02, 0., abs(ax - 4.72) - .09); c = mix(c, vec3(1., .60, .05), mid * (.55 + .45 * wear)); c = mix(c, paint, edge * wear * .80);
       float sd = mod(vR.y - 1.2 + 6., uL) - 6.; if (sd > -.9 && sd < .9) { float ck = mod(floor(vR.x / .6) + floor((sd + .9) / .6), 2.); c = mix(c, mix(vec3(.05, .045, .06), vec3(1., .95, .84), ck), .94 * smoothstep(.12, .3, a2 + .3)); }
-            float dust = smoothstep(3.7, 5.4, ax + 1.5 * (a2 - .5)); c = mix(c, vec3(.80, .59, .37) * (.86 + .2 * a3), dust * .72);
+            float dust = smoothstep(4.2, 5.8, ax + 1.5 * (a2 - .5)); c = mix(c, vec3(.72, .52, .34) * (.86 + .2 * a3), dust * .62);
+      float wet = smoothstep(.50, .68, fbm(vR * vec2(.20, .045) + 7.)) * (1. - dust); c *= 1. - .30 * wet;
       diffuseColor.rgb = c; float gl = a1;`)
-      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = .80 - .16 * gl + .1 * a3;')
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(.74 - .12 * gl + .1 * a3, .20, wet);')
       .replace('#include <normal_fragment_maps>', `
       { vec3 dpx = dFdx(-vViewPosition), dpy = dFdy(-vViewPosition); float hh = a3 * .004 + a4 * .003; float fade = smoothstep(26., 4., length(vViewPosition)); vec3 r1 = cross(dpy, normal), r2 = cross(normal, dpx); float det = dot(dpx, r1);
         vec3 gr = sign(det) * (dFdx(hh) * r1 + dFdy(hh) * r2); normal = normalize(abs(det) * normal - gr * fade * .6); }`);
@@ -231,14 +274,19 @@ export async function createScenery({ scene, renderer, q, progress, wait }) {
     for (const s of [-1, 1]) { const pts = []; for (let i = 0; i <= 96; i++) { const d = d0 + (d1 - d0) * i / 96, u = (i % 8) / 8; pts.push(track.point(d, s * 6.75, .95 - .34 * 4 * u * (1 - u))); } const m = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 260, .06, 6), new THREE.MeshStandardMaterial({ color: '#e6cf9c', roughness: .9 })); m.castShadow = true; scene.add(m); }
   }
 
+  /* ---- the beach street ---- */
+  const townWalk = (m) => { const full = softSky(groundShade(m, HALFMAP)); swap.set(full, groundShade(new THREE.MeshLambertMaterial({ map: m.map }), HALFMAP)); return full; };
+  const town = buildTown({ scene, road: track, L, start: START, ground, sunWall: townWalk });
+  floors.push(...town.floors); textures.push(...town.textures);
+
   /* ---- landmarks ---- */
   const place = (g, mat, p, ry, s = 1, shadow = true) => { const tint = mat.userData.u.uTint.value, m = new THREE.Mesh(painted(g, tint), mat); swap.set(mat, paintLite); m.position.copy(p); m.rotation.y = ry; typeof s === 'number' ? m.scale.setScalar(s) : m.scale.copy(s); m.castShadow = shadow; scene.add(m); if (A[g + '_lo']) lods.push({ m, hi: m.geometry, lo: painted(g + '_lo', tint), d: 34 }); return m; };
   const heading = d => { const f = track.at(d); return Math.atan2(f.t.x, f.t.z); };
-  const blocked = []; const keep = (p, r) => blocked.push([p.x, p.z, r]);
+  const blocked = [...town.blocked]; const keep = (p, r) => blocked.push([p.x, p.z, r]);
   { const p = track.point(1.2, 0, 0); place('gate', sculpted, p, heading(1.2) + Math.PI);
     if (bannerCanvas) { const t = new THREE.CanvasTexture(bannerCanvas); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; for (const s of [1, -1]) { const b = new THREE.Mesh(new THREE.PlaneGeometry(9.68, 1.18), new THREE.MeshStandardMaterial({ map: t, roughness: .6, emissive: '#ffffff', emissiveMap: t, emissiveIntensity: .38 })); b.position.copy(track.point(1.2, 0, 6.95)).addScaledVector(track.at(1.2).t, s > 0 ? -.215 : .065); b.rotation.y = heading(1.2) + (s > 0 ? Math.PI : 0); scene.add(b); } } }
   const archD = L * .565; { const p = track.point(archD, 0, -.6); place('arch', rockMat, p, heading(archD), V(1.16, .95, 1.25)); for (const s of [-1, 1]) keep(track.point(archD, s * 11, 0), 6); }
-  const huts = [[36, 15.5, 'house1', '#25b3ad'], [58, 16.5, 'house2', '#ff8a3c'], [80, 16, 'house1', '#f2c230'], [L - 24, 16.5, 'house2', '#e8587a'], [L - 47, 15.5, 'house1', '#5a8ee0'], [L - 78, 17, 'house2', '#25b3ad']];
+  const huts = [[150, 16, 'house1', '#25b3ad'], [128, 17, 'house2', '#ff8a3c'], [L - 112, 16, 'house2', '#e8587a']];
   huts.forEach(([d, lat, g, tint], i) => { const p = track.point(d, -lat, 0); p.y = Math.max(ground.height(p.x, p.z), 1.5) + .15; place(g, softSky(sculptMaterial({ tint, rim: .22 })), p, heading(d) - Math.PI / 2 + (i % 2 ? .22 : -.18), 1.18); keep(p, 5.2); });
   // jukung with patterned sails
   const boats = [[-52, 98, 1.9, '#25b3ad'], [8, 104, 1.2, '#ffc531'], [-116, 34, 2.7, '#ffc531'], [-104, -50, 2.2, '#3f7fe0'], [-112, -8, .5, '#ff5a3c'], [96, 66, .4, '#e8587a']].map(([x, z, ry, tint]) => {
@@ -256,18 +304,13 @@ export async function createScenery({ scene, renderer, q, progress, wait }) {
         #include <colorspace_fragment>
       }` });
     const ls = []; far.forEach(([x, z, w]) => { ls.push(M(V(x, .06, z), 0, w * 1.5 * 8.2)); if (w > 1.5) ls.push(M(V(x + w * 9, .07, z + w * 5), 0, w * 1.2 * 8.2)); }); inst(rg, rm, ls, { cast: false, recv: false }).renderOrder = 1; }
-  const cm = softSky(sculptMaterial({ rim: 0 })); cm.fog = false; cm.envMapIntensity = 1.5; cm.emissive = C('#b9cfe6'); cm.emissiveIntensity = .34;
-  swap.set(cm, new THREE.MeshLambertMaterial({ vertexColors: true, fog: false, emissive: cm.emissive, emissiveIntensity: .34 }));
-  const clouds = [[], [], []]; for (let i = 0; i < 17; i++) { const a = i / 17 * 6.283 + R() * .2, d = 520 + R() * 240; clouds[i % 3].push(M(V(Math.cos(a) * d, 70 + R() * 150, Math.sin(a) * d), Math.PI / 2 - a + (R() - .5) * .5, V(26 + R() * 20, 17 + R() * 13, 20))); }
-  clouds.forEach((list, i) => { hidden.push(inst(painted(`cloud${i + 1}_lo`), cm, list, { cast: false, recv: false })); });
-
-
   progress(0.7, 'Menanam pohon kelapa'); await wait();
   /* ---- greenery ---- */
   const small1 = small ? .6 : 1, free = (x, z, r) => blocked.every(([a, b, q]) => (a - x) ** 2 + (b - z) ** 2 > (q + r) ** 2);
   const slope = (x, z) => Math.hypot(ground.height(x + 1, z) - ground.height(x - 1, z), ground.height(x, z + 1) - ground.height(x, z - 1)) / 2;
   const scatter = (n, { rmin, rmax = 99, ymin = 1.2, ymax = 99, sl = .8, gap = 0, s = [.8, 1.3], tilt = .08, pick = null, sink = .1 }) => { const out = []; for (let t = 0; t < n * 30 && out.length < n; t++) { let x, z; if (rmax < 40) { const q = track.point(R() * L, (R() < .5 ? -1 : 1) * (rmin + R() * (rmax - rmin)), 0); x = q.x; z = q.z; } else { x = (R() - .5) * 230; z = (R() - .5) * 230; } const d = ground.road(x, z), y = ground.height(x, z); if (d < rmin || d > rmax || y < ymin || y > ymax || slope(x, z) > sl || !free(x, z, gap)) continue; if (pick && !pick(x, z)) continue; out.push(M(V(x, y - sink, z), R() * 6.283, s[0] + R() * (s[1] - s[0]), (R() - .5) * tilt, (R() - .5) * tilt)); if (gap) blocked.push([x, z, gap]); } return out; };
   const pm = plant({ amp: .22, glow: .55, sun: SUN }), lm = plant({ amp: .07, glow: .45, sun: SUN }), gm = plant({ amp: .16, glow: .55, sun: SUN });
+  chunk(palm(9), palm(9, true), pm, town.palms.map((p, i) => M(p.clone().add(V(0, -.1, 0)), i * 2.4, .95 + (i % 3) * .12)));
   for (let i = 0; i < 3; i++) chunk(palm(i + 3), palm(i + 3, true), pm, scatter(34, { rmin: 9.3, rmax: i < 2 ? 21 : 99, ymin: 1.3, ymax: 13, sl: .7, gap: 1.7, s: [.85, 1.3] }));
   const P1 = ['#145f45', '#3d9a3c', '#b5d64c'], P2 = ['#1c6b34', '#6aae35', '#e2d650'];
   chunk(leafy(20, { pal: P1, leaves: 170, size: .66 }), null, lm, crown, { cast: false, cell: 400 });
@@ -282,7 +325,7 @@ export async function createScenery({ scene, renderer, q, progress, wait }) {
 
   /* ---- festival: feather flags, bunting, kites ---- */
   const pal = ['#ff5a3c', '#ffc02e', '#18a8a6', '#ec4f86', '#3f7fe0', '#8dc63f'].map(C);
-  { const fm = [], fc = []; for (let i = 0; i < 46; i++) { const d = i < 26 ? -58 + Math.floor(i / 2) * 11.5 : 118 + (i - 26) * 21, side = i < 26 ? (i % 2 ? 1 : -1) : (i % 2 ? 1 : -1), f = track.at(d); if (f.bridge || Math.abs(((d % L) + L) % L - archD) < 12 || Math.abs(d - 1.2) < 3) continue; const p = track.point(d, side * 7.7, 0); p.y = ground.height(p.x, p.z) - .1; fm.push(M(p, heading(d) + (side > 0 ? 0 : Math.PI) + .35 * side, 1)); fc.push(pal[(i * 5 + (i >> 1)) % 6]); }
+  { const fm = [], fc = []; for (let i = 0; i < 46; i++) { const d = i < 26 ? -58 + Math.floor(i / 2) * 11.5 : 118 + (i - 26) * 21, side = i < 26 ? (i % 2 ? 1 : -1) : (i % 2 ? 1 : -1), f = track.at(d); if (f.bridge || Math.abs(((d % L) + L) % L - archD) < 12 || Math.abs(d - 1.2) < 3) continue; if (side < 0 && town.rel(d) > TOWN[0] && town.rel(d) < TOWN[1]) continue; const p = track.point(d, side * 7.7, 0); p.y = ground.height(p.x, p.z) - .1; fm.push(M(p, heading(d) + (side > 0 ? 0 : Math.PI) + .35 * side, 1)); fc.push(pal[(i * 5 + (i >> 1)) % 6]); }
     chunk(featherFlag(), null, plant({ amp: .10, glow: .7, cloth: true, sun: SUN }), fm, { colors: fc }); }
   { const tri = new THREE.BufferGeometry(); tri.setAttribute('position', new THREE.Float32BufferAttribute([-.24, 0, 0, .24, 0, 0, 0, -.58, 0], 3)); tri.setAttribute('normal', new THREE.Float32BufferAttribute([0, 0, 1, 0, 0, 1, 0, 0, 1], 3)); tri.setAttribute('color', new THREE.Float32BufferAttribute([1, 1, 1, 1, 1, 1, 1, 1, 1], 3)); tri.setAttribute('sway', new THREE.Float32BufferAttribute([0, 0, 1], 1));
     const ms = [], cs = [], posts = [], strings = [], rp = new THREE.MeshStandardMaterial({ color: '#e6cf9c', roughness: .9 });
@@ -317,7 +360,7 @@ export async function createScenery({ scene, renderer, q, progress, wait }) {
         #ifndef LIGHT
         float ca = pow(clamp(1. - abs(vn(vP.xz * .9 + uT * .3) - vn(vP.xz * .9 - uT * .25 + 9.)), 0., 1.), 9.); c += vec3(.35, .5, .38) * ca * smoothstep(3.4, .4, dep) * .5;
         #endif
-        float fr = .03 + .75 * pow(1. - clamp(dot(n, Vd), 0., 1.), 4.5); vec3 r = reflect(-Vd, n); r.y = abs(r.y); c = mix(c, min(skyCol(normalize(r)), vec3(1.4)), fr);
+        float fr = .03 + .52 * pow(1. - clamp(dot(n, Vd), 0., 1.), 4.5); vec3 r = reflect(-Vd, n); r.y = abs(r.y); c = mix(c, min(skyCol(normalize(r)), vec3(1.4)), fr);
         float sp = pow(clamp(dot(normalize(Vd + uSun), n), 0., 1.), 420. * (.4 + f)); c += vec3(3., 2.2, 1.3) * sp * (.6 + f) ;
         float nn = fbm(vP.xz * .55 + uT * .05), sh = dep + .55 * (nn - .5) + .22 * sin(uT * .8 + big * 20.);
         float foam = smoothstep(.36, .08, sh) + smoothstep(.10, .0, abs(sh - .95 - .2 * sin(uT * .5))) * smoothstep(.40, .62, vn(vP.xz * 1.6 + uT * .1)) * .7; c = mix(c, vec3(1., .97, .90), clamp(foam, 0., 1.) * .9 * ins);
@@ -389,10 +432,11 @@ export async function createScenery({ scene, renderer, q, progress, wait }) {
     sky, sun, sunDir: SUN, heavy: [],
     spray: [0.74, 0.58, 0.40],
     beam: { color: [1, 0.9, 0.7], power: 0 },
-    fill: { color: [0.62, 0.74, 0.92], lite: 0.9, full: 0 },
-    bloom: [0.12, 0.4, 1.6],
-    tint: [0.97, 0.99, 1.05],
-    exposure: 1.4, // as bright as the island was drawn
+    fill: { color: [0.80, 0.72, 0.92], lite: 1.6, full: 0 },
+    bloom: [0.22, 0.55, 1.35],
+    tint: [0.93, 0.93, 1.14], // shadows lean violet under the orange sun
+    exposure: 1.18,
+    cine: true, // speed blur, sun glare and light trails (world.js)
     itemLook: { box: [0.30, 0.62, 0.06], edge: [0.95, 1.35, 0.20], ball: [0.22, 0.10, 0.03], mine: [0.09, 0.02, 0.15] },
     racer: { snow: false },
     setLevel(L) {

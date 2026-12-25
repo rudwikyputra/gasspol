@@ -19,6 +19,7 @@ import { createAdventureUI } from './adventure/ui.js';
 import { createShopUI } from './adventure/shop-ui.js';
 import { createAccount, accountBase } from './akun.js';
 import { RELAY } from './config.js';
+import { setSore, speedo } from './hud-sore.js';
 
 const $ = (id) => document.getElementById(id);
 const coarse = matchMedia('(pointer: coarse)').matches, still = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -28,7 +29,7 @@ const ABOUT = {
 };
 const COLOR = Object.fromEntries(DRIVERS.map((d) => [d.id, d.color]));
 let ITEM = {}, track = null; // the chosen track, and what its items are called
-function useTrack(id) { track = trackById(id); ITEM = { turbo: ['Turbo', '»'], joss: ITEM_NAMES.joss, ...track.items }; $('race').setAttribute('aria-label', 'Balapan kart di ' + track.name); }
+function useTrack(id) { track = trackById(id); ITEM = { turbo: ['Turbo', '»'], joss: ITEM_NAMES.joss, ...track.items }; $('race').setAttribute('aria-label', 'Balapan kart di ' + track.name); setSore(track.look === 'sore'); stage?.setOutdoors(track.look === 'sore'); }
 
 /* ---------- saved choices ---------- */
 const store = {
@@ -65,7 +66,7 @@ async function loadModel(id) {
 }
 async function startGarage() {
   const canvas = $('garage');
-  try { garageRenderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); } catch { return fail('Browser ini belum bisa menampilkan 3D. Coba buka di Chrome terbaru, atau nyalakan akselerasi grafis.'); }
+  try { garageRenderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' }); } catch { return fail('Browser ini belum bisa menampilkan 3D. Coba buka di Chrome terbaru, atau nyalakan akselerasi grafis.'); }
   pr = Math.min(devicePixelRatio || 1, coarse ? 1.5 : 1.75); if (state.gfx === 'ringan' || softwareGL(garageRenderer)) pr = Math.min(pr, 1);
   garageRenderer.setPixelRatio(pr);
   canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); fail('Grafiknya berhenti. Muat ulang halaman ini.'); });
@@ -76,6 +77,7 @@ async function startGarage() {
   await new Promise((r) => setTimeout(r, 30));
   const quality = state.gfx === 'ringan' || softwareGL(garageRenderer) ? 0 : coarse ? 1 : 2;
   stage = new Stage({ renderer: garageRenderer, still, quality, props, makeCanvas: (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h }) });
+  stage.setOutdoors(track.look === 'sore');
   if (dg) stage.give(state.driver, dg.geo); if (kg) stage.give(state.kart, kg.geo); lit(state.driver); lit(state.kart);
   screen = 'garage'; $('select').hidden = false; sizeGarage();
   stage.setKart(state.kart, true); stage.view = 'badan'; stage.setDriver(state.driver, true); stage.setView('badan'); stage.setLook(career.look(state.driver, state.kart)); for (let i = 0; i < 30; i++) stage.frame(0.05);
@@ -99,7 +101,7 @@ function garageLoop(t) {
   if (screen !== 'garage') return;
   frameId = requestAnimationFrame(garageLoop); const dt = Math.min((t - last) / 1000, 0.1); last = t;
   stage.frame(dt); stage.render(); frames++;
-  if (frames > 40 && ready.size >= 10) { slow = slow * 0.95 + dt * 0.05; if (slow > 0.034 && pr > 0.75) { slow = 0; pr = Math.max(0.75, pr * 0.8); garageRenderer.setPixelRatio(pr); sizeGarage(); } } // keep the garage smooth too
+  if (frames > 40 && ready.size >= 10) { slow = slow * 0.95 + dt * 0.05; if (slow > 0.034 && pr > 0.75) { slow = 0; pr = Math.max(0.75, pr * 0.8); garageRenderer.setPixelRatio(pr); sizeGarage(); stage.render(); } } // keep the garage smooth too
 }
 function showPick() {
   const D = DRIVERS.find((d) => d.id === state.driver), K = together() ? KART_STATS[state.kart] : career.statsFor(state.kart);
@@ -373,6 +375,7 @@ function hud(dt) {
   }
   if (++hudTick % 4) return;
   if (level) adv.setHud(hudFor(race, me));
+  speedo(r.v);
   $('place').textContent = r.place; $('of').textContent = '/' + race.racers.length;
   $('lap').textContent = `Lap ${r.lap}/${race.laps}`; $('time').textContent = clock(r.finished ?? race.time);
   $('best').textContent = bestLap ? 'Lap terbaik ' + clock(bestLap) : '';
