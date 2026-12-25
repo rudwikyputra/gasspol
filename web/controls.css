@@ -16,6 +16,7 @@ body.turned #app{transform-origin:0 0;transform:translate(var(--vw),0) rotate(90
 #t-gas{right:0;bottom:0;width:112px;height:112px;font-size:26px;border-color:#ffb45e;background:#ffb45e4d}
 #t-drift{right:120px;bottom:4px;width:78px;height:78px}
 #t-turbo{right:103px;bottom:94px;width:68px;height:68px;font-size:14px}
+#t-turbo.full{border-color:#ffd23f;background:#ff8a1fd0;color:#fff;box-shadow:0 0 22px #ffb45e}
 #t-item{right:18px;bottom:122px;width:68px;height:68px;font-size:11px;line-height:1.05;text-align:center}
 #t-item b{font:400 24px/1 "Lilita One",sans-serif;min-height:24px}
 #t-item[data-kind=joss]{border-color:#ffd23f;box-shadow:0 0 20px #ffd23fb0}#t-item[data-kind=joss] b{width:30px;height:30px;background:url(img/joss.svg) center/contain no-repeat}

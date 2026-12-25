@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { Stage, DRIVERS, KARTS } from '../kart/stage.js';
 import { unpack, canUnpack } from '../kart/baked.js';
-import { createRace, stepRace, results, progress, STEP, LAPS, DRIFT, KART_STATS } from './sim.js';
+import { createRace, stepRace, results, progress, STEP, LAPS, KART_STATS } from './sim.js';
 import { TRACKS, trackById } from './tracks/index.js';
 import * as audio from './audio.js';
 import { songFor } from './songs.js';
@@ -29,7 +29,7 @@ const ABOUT = {
 };
 const COLOR = Object.fromEntries(DRIVERS.map((d) => [d.id, d.color]));
 let ITEM = {}, track = null; // the chosen track, and what its items are called
-function useTrack(id) { track = trackById(id); ITEM = { turbo: ['Turbo', '»'], joss: ITEM_NAMES.joss, ...track.items }; $('race').setAttribute('aria-label', 'Balapan kart di ' + track.name); setSore(track.look === 'sore', track.id); stage?.setOutdoors(track.look === 'sore'); }
+function useTrack(id) { track = trackById(id); ITEM = { turbo: ['Turbo', '»'], joss: ITEM_NAMES.joss, ...track.items }; $('race').setAttribute('aria-label', 'Balapan kart di ' + track.name); setSore(track.look === 'sore'); }
 
 /* ---------- saved choices ---------- */
 const store = {
@@ -44,6 +44,7 @@ function restore(saved) {
   Object.assign(state, store.get('pilihan', {}), saved || {});
   state.driver = pickFrom(state.driver, DRIVERS.map((d) => d.id), 'nara'); state.kart = pickFrom(state.kart, ALL_KARTS.map((k) => k.id), 'kancil');
   if (!joining) { if (!career.driverUnlocked(state.driver)) state.driver = 'nara'; if (career.kartState(state.kart) !== 'owned') state.kart = 'kancil'; } // friends joining keep their pick
+  if (!joining && !career.trackUnlocked(trackById(state.track).id)) state.track = TRACKS[0].id;
   state.diff = pickFrom(state.diff, ['santai', 'normal', 'ngebut'], 'normal'); state.gfx = pickFrom(state.gfx, ['auto', 'ringan', 'tinggi'], 'auto');
   state.track = trackById(state.track).id;
 }
@@ -77,7 +78,6 @@ async function startGarage() {
   await new Promise((r) => setTimeout(r, 30));
   const quality = state.gfx === 'ringan' || softwareGL(garageRenderer) ? 0 : coarse ? 1 : 2;
   stage = new Stage({ renderer: garageRenderer, still, quality, props, makeCanvas: (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h }) });
-  stage.setOutdoors(track.look === 'sore');
   if (dg) stage.give(state.driver, dg.geo); if (kg) stage.give(state.kart, kg.geo); lit(state.driver); lit(state.kart);
   screen = 'garage'; $('select').hidden = false; sizeGarage();
   stage.setKart(state.kart, true); stage.view = 'badan'; stage.setDriver(state.driver, true); stage.setView('badan'); stage.setLook(career.look(state.driver, state.kart)); for (let i = 0; i < 30; i++) stage.frame(0.05);
@@ -106,7 +106,9 @@ function garageLoop(t) {
 function showPick() {
   const D = DRIVERS.find((d) => d.id === state.driver), K = together() ? KART_STATS[state.kart] : career.statsFor(state.kart);
   const lock = together() ? '' : lockedWhy();
-  $('name').textContent = D.name; $('desc').textContent = lock || ABOUT[D.id]; $('who').classList.toggle('lock', !!lock); $('kname').textContent = NAME[state.kart];
+  $('name').textContent = D.name; $('desc').textContent = ABOUT[D.id]; $('kname').textContent = NAME[state.kart];
+  // the reason floats above the dock, so nothing else moves when it shows
+  $('lockmsg').textContent = lock; $('lockmsg').hidden = !lock;
   if (!joining) { $('go').textContent = lock ? 'Terkunci' : 'Balapan!'; $('go').disabled = !!lock; }
   $('advbtn').hidden = together(); // the story is played alone: close the room first
   $('purse').textContent = `★ ${career.totalStars()} · ${career.coins()} koin`;
@@ -118,7 +120,7 @@ function showPick() {
   for (const b of document.querySelectorAll('[data-kart]')) b.setAttribute('aria-pressed', b.dataset.kart === state.kart);
   for (const b of document.querySelectorAll('[data-diff]')) b.setAttribute('aria-pressed', b.dataset.diff === state.diff);
   for (const b of document.querySelectorAll('[data-gfx]')) b.setAttribute('aria-pressed', b.dataset.gfx === state.gfx);
-  for (const b of document.querySelectorAll('[data-track]')) b.setAttribute('aria-pressed', b.dataset.track === state.track);
+  for (const b of document.querySelectorAll('[data-track]')) { b.setAttribute('aria-pressed', b.dataset.track === state.track); b.classList.toggle('locked', !together() && !career.trackUnlocked(b.dataset.track)); }
   $('trackpic').src = `img/track/${state.track}.webp`; $('trackname').textContent = trackById(state.track).name;
 }
 function choose(key, v) {
@@ -133,8 +135,9 @@ function choose(key, v) {
 /* Friends playing together get everyone and standard karts; alone, only what has been earned. */
 const together = () => !!joining || hosting();
 function lockedWhy() {
-  if (!career.driverUnlocked(state.driver)) return `${NAME[state.driver]} belum kebuka. Main Petualangan buat buka.`;
-  const k = career.kartState(state.kart); if (k !== 'owned') return `${NAME[state.kart]} ${k === 'buyable' ? 'bisa dibeli di Toko.' : 'masih terkunci, kumpulkan bintang dulu.'}`;
+  if (!career.driverUnlocked(state.driver)) return `${NAME[state.driver]} masih terkunci: lanjut cerita atau beli di Toko`;
+  const k = career.kartState(state.kart); if (k !== 'owned') return `${NAME[state.kart]} ${k === 'buyable' ? 'bisa dibeli di Toko' : 'terkunci, kumpulkan bintang dulu'}`;
+  if (!career.trackUnlocked(state.track)) return `${trackById(state.track).name} masih terkunci: lanjut cerita atau beli di Toko`;
   return '';
 }
 
@@ -304,9 +307,9 @@ function react(e) {
   else if (e.type === 'caught') { say('Kekejar lahar!', true); audio.sfx.hit(); }
   else if (e.type === 'ram') { say(`Kena! ${e.hits}/${level.goal.bumps}`); audio.sfx.smash(); world.bump(0.6, e.r); }
   else if (e.type === 'over') say(e.win ? 'Berhasil!' : 'Yah, gagal', true);
-  else if (e.type === 'boost') { if (race.racers[e.r].drift) say(e.level > 1 ? `TURBO x${e.level}` : 'TURBO'); audio.sfx.boost(e.level); }
+  else if (e.type === 'boost') { if (e.meter) say('BOOST!'); audio.sfx.boost(e.meter ? 3 : e.level); }
+  else if (e.type === 'full') { if (!split()) say('Boost siap!'); }
   else if (e.type === 'pad') audio.sfx.boost(2);
-  else if (e.type === 'miss') { say('Kecepetan'); audio.sfx.miss(); }
   else if (e.type === 'pickup') { if (!split()) setItem(e.item); audio.sfx.pickup(); }
   else if (e.type === 'throw') audio.sfx.throw();
   else if (e.type === 'drop') audio.sfx.drop();
@@ -342,7 +345,7 @@ function splitHud(dt) {
     const r = race.racers[p.i], $p = (s) => p.d.querySelector(s);
     if (p.t > 0 && (p.t -= dt) <= 0) $p('em').textContent = '';
     $p('.p').textContent = r.place; $p('.l').textContent = r.finished !== null ? 'Finis' : `Lap ${r.lap}/${race.laps}`; $p('.it').textContent = r.item ? `${ITEM[r.item][1]} ${ITEM[r.item][0]}` : '';
-    const m = $p('.m'), sliding = r.drift && r.finished === null; m.hidden = !sliding; if (sliding) { m.firstChild.style.width = Math.min(100, r.charge * 100) + '%'; m.dataset.state = r.missed || r.chain >= DRIFT.chain ? 'off' : r.charge >= DRIFT.zone ? 'ready' : 'fill'; }
+    const m = $p('.m'); m.hidden = r.finished !== null; if (!m.hidden) { m.firstChild.style.width = Math.round(r.power * 100) + '%'; m.dataset.state = r.power >= 1 ? 'ready' : 'fill'; }
   }
 }
 
@@ -370,12 +373,10 @@ function hud(dt) {
   if (shownResult) return;
   if (noteT > 0) { noteT -= dt; if (noteT <= 0) $('note').textContent = ''; }
   if (split()) { splitHud(dt); $('time').textContent = clock(race.time); if (++hudTick % 4 === 0) drawMap(); return; }
-  const bar = $('drift'); bar.hidden = !r.drift;
-  if (r.drift) {
-    $('charge').style.width = Math.min(100, r.charge * 100) + '%';
-    bar.dataset.state = r.missed || r.chain >= DRIFT.chain ? 'off' : r.charge >= DRIFT.zone ? 'ready' : 'fill';
-    bar.querySelectorAll('i.pip').forEach((p, i) => p.classList.toggle('on', i < r.chain));
-  }
+  const bar = $('drift'), full = r.power >= 1; bar.hidden = r.finished !== null;
+  $('charge').style.width = Math.round(r.power * 100) + '%';
+  bar.dataset.state = full ? 'ready' : 'fill'; $('t-turbo').classList.toggle('full', full);
+  $('boost-label').textContent = full ? (coarse ? 'BOOST SIAP, tekan!' : 'BOOST SIAP, tekan Shift!') : 'Drift buat ngisi boost';
   if (++hudTick % 4) return;
   if (level) adv.setHud(hudFor(race, me));
   speedo(r.v);
@@ -483,7 +484,7 @@ function soundtrack(r) {
   audio.song(race.time >= 0 ? songFor(track.id) : null);
   audio.tempo((views.some((i) => race.racers[i].lap >= race.laps) ? 1.09 : 1) * (views.some((i) => race.racers[i].joss > 0) ? 1.18 : 1));
   if (split()) return;
-  const ready = !!r.drift && !r.missed && r.chain < DRIFT.chain && r.charge >= DRIFT.zone;
+  const ready = r.power >= 1;
   if (ready && !cue.ready) audio.sfx.ready();
   cue.ready = ready;
   if (cue.place && r.place < cue.place && race.time > 3 && r.finished === null && race.time - cue.at > 1.5) { audio.sfx.pass(); cue.at = race.time; }
@@ -620,7 +621,7 @@ const tile = (k, x) => `<button type="button" data-${k}="${x.id}" aria-pressed="
 $('tracks').innerHTML = TRACKS.map((t) => `<button type="button" data-track="${t.id}" aria-pressed="false"><img src="img/track/${t.id}.webp" alt="" width="640" height="360"><b>${t.name}</b><small>${t.rules.laps || LAPS} lap</small></button>`).join('');
 /* the two sheets over the garage */
 const closeSheets = () => { $('menu').hidden = $('tracksheet').hidden = true; };
-function openSheet(id) { closeSheets(); showSound(); disarm(); notice = ''; showAccount(); $(id).hidden = false; $(id).querySelector('[aria-pressed=true]')?.focus(); }
+function openSheet(id) { closeSheets(); showSound(); disarm(); notice = ''; $('kode-status').textContent = ''; showAccount(); $(id).hidden = false; $(id).querySelector('[aria-pressed=true]')?.focus(); }
 for (const id of ['menu', 'tracksheet']) $(id).addEventListener('click', (e) => { if (e.target === $(id)) closeSheets(); });
 addEventListener('keydown', (e) => { if (e.code === 'Escape' && screen === 'garage') closeSheets(); });
 // shop karts join the row once they are yours
@@ -642,6 +643,7 @@ document.addEventListener('click', (e) => {
   if (b.id === 'trackbtn') openSheet('tracksheet');
   if ('close' in b.dataset) closeSheets();
   if (['masuk', 'keluar', 'hapus'].includes(b.id)) accountPress(b.id);
+  if (b.id === 'pakai') useVoucher();
   if (b.dataset.gfx) setGfx(b.dataset.gfx);
   if (b.id === 'go') { if (joining) joinRoom(); else if (hosting()) openLobby(); else startRace(); }
   if (b.id === 'again') startRace();
@@ -695,6 +697,7 @@ async function progressArrived() {
   if (joining || screen !== 'garage' || !stage || shop.open) return;
   if (!career.driverUnlocked(state.driver)) state.driver = 'nara';
   if (career.kartState(state.kart) !== 'owned') state.kart = 'kancil';
+  if (!career.trackUnlocked(state.track)) { state.track = TRACKS[0].id; useTrack(state.track); }
   renderTiles(); showPick();
   for (const { id } of [...rowKarts(), { id: state.driver }]) await ensureModel(id);
   if (screen !== 'garage' || shop.open) return;
@@ -706,7 +709,7 @@ if (/^#masuk/.test(location.hash)) history.replaceState(null, '', location.pathn
 async function startAccount() {
   if (joining) { account.sync(); return; }
   const back = await returning;
-  loginOn = await account.available(); showAccount();
+  const server = await account.available(); loginOn = server.login; $('voucher').hidden = !server.voucher; showAccount();
   if (back === 'gagal') { openSheet('menu'); showAccount('Gagal masuk. Coba lagi.'); }
   if (back === 'masuk') openSheet('menu');
   await account.sync();
@@ -723,6 +726,18 @@ async function accountPress(id) {
     disarm(); showAccount(await account.remove() ? 'Akun udah dihapus. Progres di HP ini tetap ada.' : 'Gagal menghapus. Coba lagi.');
   }
 }
+const VOUCHER = { salah: 'Kodenya nggak ketemu. Cek lagi ejaannya.', banyak: 'Kebanyakan coba. Tunggu 10 menit ya.', gagal: 'Belum bisa dicek. Cek koneksi internet.' };
+async function useVoucher() {
+  const code = $('kode').value.trim(); if (!code || $('pakai').disabled) return;
+  $('pakai').disabled = true; $('kode-status').textContent = 'Ngecek kode…';
+  const { grants, why } = await account.redeem(code);
+  $('pakai').disabled = false;
+  if (why) { $('kode-status').textContent = VOUCHER[why]; return; }
+  const names = career.grant(grants);
+  $('kode').value = ''; $('kode-status').textContent = names.length ? `Kebuka: ${names.join(', ')}.` : 'Isi kode ini udah kebuka semua.';
+  progressArrived();
+}
+$('kode').addEventListener('keydown', (e) => { if (e.key === 'Enter') useVoucher(); });
 $('akun-nama').addEventListener('change', async () => {
   const name = $('akun-nama').value.trim();
   if (await account.rename(name)) { if (name) store.set('nama', name); } else showAccount('Nama belum tersimpan. Coba lagi.');

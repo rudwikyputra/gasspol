@@ -36,7 +36,22 @@ export async function open(secret, kind, token) {
 /* ---------- requests ---------- */
 export const ready = (env) => !!(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET && env.SESSION_SECRET && env.ACCOUNTS);
 const origins = (env) => (env.ALLOWED_ORIGINS || '').split(',').map((o) => o.trim()).filter(Boolean);
-export const isAccountPath = (path) => path === '/akun' || path.startsWith('/auth/');
+export const isAccountPath = (path) => path === '/akun' || path === '/voucher' || path.startsWith('/auth/');
+
+/* ---------- voucher codes ---------- */
+// The owner keeps them in the VOUCHERS secret, never in the repo: "CODE=driver:uta,track:hutan; OTHERCODE=semua"
+const TRIES = 10, TRY_WINDOW = 10 * 60 * 1000, MIN_CODE = 6;
+export const voucherReady = (env) => !!(env.VOUCHERS && env.ACCOUNTS);
+const tidy = (code) => String(code).toUpperCase().replace(/[\s-]/g, '');
+export function readVouchers(text) {
+  const all = new Map();
+  for (const line of String(text || '').split(/[;\n]/)) {
+    const at = line.indexOf('='), code = tidy(line.slice(0, Math.max(0, at)));
+    const things = line.slice(at + 1).split(',').map((t) => t.trim().toLowerCase()).filter((t) => t === 'semua' || /^(kart|driver|track):[a-z0-9-]+$/.test(t));
+    if (at > 0 && code.length >= MIN_CODE && things.length) all.set(code, things);
+  }
+  return all;
+}
 
 /** The game page we may send the player back to: on one of our own origins, without query or fragment. */
 function backTo(env, text) {
@@ -106,7 +121,17 @@ export async function handleAccount(request, env, send = (...a) => fetch(...a)) 
   const headers = { 'Access-Control-Allow-Origin': origin, 'Access-Control-Allow-Headers': 'authorization, content-type', 'Access-Control-Allow-Methods': 'GET, POST, PUT, PATCH, DELETE', 'Access-Control-Max-Age': '86400', Vary: 'Origin', 'Cache-Control': 'no-store' };
   const reply = (status, body) => new Response(JSON.stringify(body), { status, headers: { ...headers, 'content-type': 'application/json' } });
   if (method === 'OPTIONS') return new Response(null, { status: 204, headers });
-  if (path === '/auth/config' && method === 'GET') return reply(200, { login: ready(env) });
+  if (path === '/auth/config' && method === 'GET') return reply(200, { login: ready(env), voucher: voucherReady(env) });
+  if (path === '/voucher' && method === 'POST') {
+    if (!voucherReady(env)) return reply(503, { error: 'setup' });
+    // codes can be guessed by trying, so each address only gets a few tries
+    const gate = await ask(env, 'coba:' + (await sha(request.headers.get('CF-Connecting-IP') || '')), 'try');
+    if (gate.status !== 200) return reply(429, { error: 'many' });
+    const sent = await readJson(request);
+    if (sent.tooBig) return reply(413, { error: 'big' });
+    const grants = readVouchers(env.VOUCHERS).get(tidy(sent.data?.code || ''));
+    return grants ? reply(200, { grants }) : reply(404, { error: 'code' });
+  }
   if (!ready(env)) return reply(503, { error: 'setup' });
 
   const body = method === 'POST' || method === 'PUT' || method === 'PATCH' ? await readJson(request) : {};
@@ -135,11 +160,16 @@ const isId = (v) => typeof v === 'string' && /^[A-Za-z0-9_-]{16,40}$/.test(v);
 export const cleanName = (n) => (typeof n === 'string' ? [...n.replace(/\p{C}/gu, '').trim()].slice(0, MAX_NAME).join('') : '');
 
 export class Account {
-  constructor(ctx) { this.storage = ctx.storage; }
+  constructor(ctx) { this.storage = ctx.storage; this.tries = []; }
 
   async fetch(url, init) {
     const request = new Request(url, init), op = new URL(request.url).pathname.slice(1), data = await request.json();
     const json = (body, status = 200) => new Response(JSON.stringify(body), { status });
+    if (op === 'try') { // counted in memory only, nothing about the address is stored
+      this.tries = this.tries.filter((t) => Date.now() - t < TRY_WINDOW);
+      if (this.tries.length >= TRIES) return json({ error: 'many' }, 429);
+      this.tries.push(Date.now()); return json({});
+    }
     let me = await this.storage.get('me');
     if (op === 'create') {
       if (!me) { me = { born: Date.now(), name: '', rev: 0, progress: null, saves: {} }; await this.storage.put('me', me); }

@@ -10,8 +10,9 @@ Satu konsep, satu nama, di layar, kode, dan obrolan.
 | Balapan | `race` | 3 lap, 6 racer |
 | Bot | `bot` | Racer yang disetir komputer |
 | Drift | `drift` | Geser di tikungan sambil mengisi bar |
-| Turbo | `turbo` | Boost dari drift, maksimal 3 per drift; juga nama salah satu item |
-| Boost | `boost` | Sisa waktu kecepatan tambahan, dari turbo, start, item, atau jalur biru |
+| Turbo | `turbo` | Tombol boost di kode; juga nama salah satu item |
+| Boost | `boost` | Sisa waktu kecepatan tambahan, dari tombol Boost, start, item, atau jalur biru |
+| Bar boost | `power`, `BOOST` | Terisi selama drift; kalau penuh bisa tekan Boost |
 | Lintasan | `track`, `TRACKS` | Sirkuit yang dibalapin: Puncak Beku, dan yang ditambah di `web/js/tracks/` |
 | Peti | `boxes` | Kotak es di jalan yang memberi item |
 | Item | `item` | `turbo`, `bola` (bola salju; kelapa di Teluk Layang), `ranjau` (ranjau es; bulu babi di Teluk Layang) |
@@ -31,3 +32,4 @@ Satu konsep, satu nama, di layar, kode, dan obrolan.
 | Toko | `shop`, `CATALOG` | Beli mobil, modifikasi, cat, topi, baju, kacamata |
 | Tamu | `tamu` | Main tanpa akun; progres cuma di perangkat |
 | Akun | `Account`, `akun` | Opsional, masuk pakai Google; menyimpan salinan progres Petualangan (docs/adr/0006) |
+| Kode voucher | `voucher`, `VOUCHERS` | Kode dari pemilik game untuk membuka pembalap, mobil, atau map (docs/voucher.md) |

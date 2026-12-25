@@ -5,7 +5,7 @@ import { createProgress, REWARD, TOP_LIMIT } from '../web/js/adventure/progress.
 import { CATALOG, GOODS } from '../web/js/adventure/catalog.js';
 import { KART_STATS } from '../web/js/sim.js';
 
-const LEVELS = [5, 7, 8, 10, 10].flatMap((n, c) => Array.from({ length: n }, (_, i) => ({
+const LEVELS = [5, 7, 8, 10, 10, 6, 6].flatMap((n, c) => Array.from({ length: n }, (_, i) => ({
   id: `b${c + 1}-${i + 1}`, chapter: `b${c + 1}`, kind: i === n - 1 ? 'duel' : 'race', ...(c > 1 && i === 3 && { bonus: true }),
 })));
 const store = (value) => { const s = { value, get: (k, d) => s.value ?? d, set: (k, v) => { s.value = JSON.parse(JSON.stringify(v)); } }; return s; };
@@ -45,9 +45,9 @@ test('a replay pays less, keeps the best stars and pays only for new ones', () =
 test('drivers join with their chapter or at a star total, and are announced once', () => {
   const { p } = make(), joined = [];
   LEVELS.forEach((l) => p.record(l, pass(2)).unlocked.filter((u) => u.type === 'driver').forEach((u) => joined.push([u.id, l.id])));
-  assert.deepEqual(joined, [['guri', 'b1-5'], ['bimo', 'b2-7'], ['kelip', 'b3-8'], ['rangga', 'b4-3'], ['baut', 'b5-8']]);
-  assert.equal(p.totalStars(), 80); assert.equal(p.nextLevel(), null);
-  assert.deepEqual(play(p, 40, 2).flatMap((r) => r.unlocked), []);
+  assert.deepEqual(joined, [['guri', 'b1-5'], ['bimo', 'b2-7'], ['kelip', 'b3-8'], ['rangga', 'b4-3'], ['baut', 'b5-8'], ['uta', 'b5-10'], ['komo', 'b6-6']]);
+  assert.equal(p.totalStars(), 104); assert.equal(p.nextLevel(), null);
+  assert.deepEqual(play(p, LEVELS.length, 2).flatMap((r) => r.unlocked), []);
 });
 
 test('a free race pays by place', () => {
@@ -127,11 +127,44 @@ test('economy: something to buy every few levels, everything after some replayin
     if (g && p.buy(g.id, g.slot).ok) { worst = Math.max(worst, since); since = 0; }
   }
   assert.ok(worst <= 4, `waited ${worst} levels`);
-  const perfect = make().p; play(perfect, 40);
-  const goods = GOODS.reduce((a, g) => a + g.price, 0), mods = CATALOG.mods.flatMap((m) => m.levels).reduce((a, l) => a + l.price, 0);
+  const perfect = make().p; play(perfect, LEVELS.length);
+  // drivers, maps and chapter karts come with the story anyway; coins only get them sooner
+  const goods = GOODS.filter((g) => !g.chapter && !['driver', 'track'].includes(g.slot)).reduce((a, g) => a + g.price, 0), mods = CATALOG.mods.flatMap((m) => m.levels).reduce((a, l) => a + l.price, 0);
   const all = goods + mods * CATALOG.karts.length;
   assert.ok(goods + mods < perfect.coins(), 'one perfect run buys every item and one fully modded kart');
   const replays = (all - perfect.coins()) / 80;
   assert.ok(replays > 10 && replays < 70, `${all} to buy, ${perfect.coins()} earned, about ${Math.round(replays)} replays`);
   assert.ok(GOODS.every((g) => g.stars <= 90), 'reachable without perfect stars');
+});
+
+test('new drivers, their karts and the forest open with their chapter', () => {
+  const { p } = make();
+  assert.ok(!p.driverUnlocked('uta') && !p.trackUnlocked('hutan') && p.trackUnlocked('beku'));
+  assert.equal(p.kartState('angkot'), 'buyable');
+  play(p, 39); assert.ok(!p.driverUnlocked('uta'), 'not before the final is won');
+  const last = p.record(LEVELS[39], pass(3));
+  assert.ok(p.driverUnlocked('uta') && p.trackUnlocked('hutan') && !p.driverUnlocked('komo'));
+  assert.equal(p.kartState('angkot'), 'owned');
+  assert.deepEqual(last.unlocked.filter((u) => ['uta', 'hutan', 'angkot'].includes(u.id)).map((u) => u.type).sort(), ['driver', 'gift', 'track']);
+});
+
+test('a given kart keeps its upgrades after a reload, without ever being bought', () => {
+  const { p, s } = make(); play(p, 40);
+  assert.ok(p.buyMod('angkot', 'mesin').ok);
+  assert.equal(createProgress(s).modLevel('angkot', 'mesin'), 1);
+});
+
+test('coins buy a driver or a map early; vouchers open them for nothing and only once', () => {
+  const { p, s } = make(); play(p, 12);
+  const coins = p.coins();
+  assert.ok(p.buy('uta', 'driver').ok); assert.equal(p.coins(), coins - 1500);
+  assert.equal(p.buy('uta', 'driver').ok, false);
+  assert.deepEqual(p.grant(['track:hutan', 'driver:uta', 'kart:becak', 'hat:mahkota', 'nonsense']), ['Becak Turbo', 'Hutan Kalimantan']);
+  assert.equal(p.coins(), coins - 1500);
+  assert.ok(!p.owns('mahkota', 'hat'), 'vouchers open karts, drivers and maps only');
+  assert.deepEqual(p.grant(['track:hutan']), []);
+  assert.ok(createProgress(s).trackUnlocked('hutan'));
+  p.grant(['semua']);
+  for (const id of ['komo', 'rangga', 'baut']) assert.ok(p.driverUnlocked(id), id);
+  assert.equal(p.kartState('pinisi'), 'owned');
 });

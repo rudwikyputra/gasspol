@@ -101,11 +101,6 @@ export function createGarage({ renderer, makeCanvas, props, quality = 2 }) {
     uF.uTM.value.set(.5, 0, 0, .5, 0, .5, 0, .5, 0, 0, .5, .5, 0, 0, 0, 1).multiply(vc.projectionMatrix).multiply(vc.matrixWorldInverse);
     pl.setFromNormalAndCoplanarPoint(new THREE.Vector3(0, 1, 0), new THREE.Vector3()).applyMatrix4(vc.matrixWorldInverse); cp.set(pl.normal.x, pl.normal.y, pl.normal.z, pl.constant); const m = vc.projectionMatrix.elements; qv.set((Math.sign(cp.x) + m[8]) / m[0], (Math.sign(cp.y) + m[9]) / m[5], -1, (1 + m[10]) / m[14]); cp.multiplyScalar(2 / cp.dot(qv)); m[2] = cp.x; m[6] = cp.y; m[10] = cp.z + 1; m[14] = cp.w;
     const on = uF.uOn.value; uF.uOn.value = 0; floor.visible = dust.visible = false; const au = renderer.shadowMap.autoUpdate; renderer.shadowMap.autoUpdate = false; renderer.setRenderTarget(rt); renderer.clear(); renderer.render(scene, vc); renderer.setRenderTarget(null); renderer.shadowMap.autoUpdate = au; floor.visible = dust.visible = true; uF.uOn.value = 1; void on; };
-  /* The showroom can stand out on a street: the room goes away, the page shows a picture of the street
-     behind a see-through canvas, and only the shadows fall on the road. */
-  const catcher = new THREE.Mesh(new THREE.PlaneGeometry(10, 11), new THREE.ShadowMaterial({ opacity: .42 })); catcher.rotation.x = -PI / 2; catcher.position.z = 1.5; catcher.receiveShadow = true; catcher.visible = false; scene.add(catcher);
-  const indoors = { background: scene.background, fog: scene.fog };
-  const outdoors = (v) => { R.visible = dust.visible = !v; for (const b of beams) b.visible = !v; catcher.visible = v; scene.background = v ? null : indoors.background; scene.fog = v ? null : indoors.fog; };
-  return { scene, table, feet, sun, key, outdoors, noReflect() { uF.uOn.value = 0; }, reflect,
+  return { scene, table, feet, sun, key, noReflect() { uF.uOn.value = 0; }, reflect,
     update(t) { beamM.uniforms.t.value = t; for (const [f, s] of flags) f.rotation.x = sin(t * 1.3 + s) * .16; const a = dg.attributes.position; for (let i = 0; i < N; i++) { a.array[i * 3] += sin(t * .3 + ds[i]) * .0009; a.array[i * 3 + 1] += sin(t * .21 + ds[i] * 2) * .0008; } a.needsUpdate = true; } };
 }

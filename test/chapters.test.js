@@ -10,10 +10,11 @@ const RACES = ['race', 'time', 'coins'], BONUS = ['lava', 'bakso', 'chase'];
 const PLAN = [ // chapter, races, bonus, who drives what where, who waits in the duel
   ['b1', 4, null, 'nara', 'kancil', 'sawah', 'rangga'], ['b2', 6, null, 'guri', 'ombak', 'teluk', 'rangga'], ['b3', 6, 'lava', 'bimo', 'badai', 'merapi', 'rangga'],
   ['b4', 8, 'bakso', 'kelip', 'gerobak', 'beku', 'Si Helm Hitam'], ['b5', 8, 'chase', 'nara', 'kancil', 'jakarta', 'rangga'],
+  ['b6', 4, 'chase', 'uta', 'angkot', 'hutan', 'Si Helm Hitam'], ['b7', 4, 'bakso', 'komo', 'pinisi', 'teluk', 'Si Helm Hitam'],
 ];
 const each = (f) => { for (const l of LEVELS) f(l, l.id); };
 
-test('five chapters with the planned number of races, one bonus in the middle, and a duel at the end', () => {
+test('seven chapters with the planned number of races, one bonus in the middle, and a duel at the end', () => {
   assert.equal(CHAPTERS.length, PLAN.length);
   PLAN.forEach(([id, races, bonus, driver, kart, track, foe], i) => {
     const c = CHAPTERS[i], n = c.levels.length;
@@ -25,7 +26,7 @@ test('five chapters with the planned number of races, one bonus in the middle, a
     assert.deepEqual(c.levels.filter((l) => l.kind === 'duel'), [c.levels[n - 1]], id + ' ends with its only duel');
     const r = c.levels[n - 1].rivals[0]; assert.equal(r.name || r.id, foe, id);
   });
-  assert.equal(LEVELS.length, 40);
+  assert.equal(LEVELS.length, 52);
 });
 
 test('ids are unique, in order, and can be looked up', () => {
@@ -74,8 +75,11 @@ test('neighbours differ, and it gets harder along the way', () => {
   const level = ['santai', 'normal', 'ngebut'], rises = (list, what) => list.forEach((v, i) => assert.ok(!i || v >= list[i - 1], `${what} drops at ${i}`));
   LEVELS.forEach((l, i) => { const p = LEVELS[i - 1]; if (p) assert.notEqual(l.kind + JSON.stringify(l.goal), p.kind + JSON.stringify(p.goal), l.id); });
   for (const c of CHAPTERS) rises(c.levels.map((l) => level.indexOf(l.difficulty)), c.id + ' difficulty'); // a new chapter may start gentler
-  rises(LEVELS.filter((l) => l.kind === 'time').map((l) => l.goal.pace), 'pace');
-  rises(LEVELS.filter((l) => l.kind === 'coins').map((l) => l.goal.coins), 'coins');
+  for (const season of [['b1', 'b2', 'b3', 'b4', 'b5'], ['b6', 'b7']]) { // a new season starts gentler again
+    const its = LEVELS.filter((l) => season.includes(l.chapter));
+    rises(its.filter((l) => l.kind === 'time').map((l) => l.goal.pace), 'pace');
+    rises(its.filter((l) => l.kind === 'coins').map((l) => l.goal.coins), 'coins');
+  }
 });
 
 test('Kancil stays in the workshop between chapters 1 and 5', () => {

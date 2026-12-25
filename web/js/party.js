@@ -108,7 +108,7 @@ export async function createHost({ onChange, onClosed, pick }) {
         link.send({ k: 'snap', snap: snapshot(race), held, ack, ev: events.splice(0) });
       } else if (tick % 6 === 0) {
         const by = {}; // one message for all the phones: a relay counts what it receives
-        for (const p of players.values()) { const r = race.racers[p.index]; if (r) by[p.id] = { place: r.place, of: race.racers.length, lap: r.lap, laps: race.laps, item: r.item, drift: r.drift, charge: Math.round(r.charge * 100) / 100, ready: !r.missed && r.chain < 3, spin: r.spin > 0, joss: r.joss > 0, done: r.finished !== null, time: Math.round(race.time * 10) / 10 }; }
+        for (const p of players.values()) { const r = race.racers[p.index]; if (r) by[p.id] = { place: r.place, of: race.racers.length, lap: r.lap, laps: race.laps, item: r.item, power: Math.round(r.power * 100) / 100, spin: r.spin > 0, joss: r.joss > 0, done: r.finished !== null, time: Math.round(race.time * 10) / 10 }; }
         link.send({ k: 'huds', by });
         events.length = 0;
       }

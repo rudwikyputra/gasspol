@@ -38,7 +38,8 @@ const THIEF = { lead: 30, rest: 2.4, dash: 1.5 }; // metres ahead at the start, 
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const wrap = (d, len) => ((((d + len / 2) % len) + len) % len) - len / 2;
-export const DRIFT = { time: 1.5, zone: 0.55, chain: 3 };
+/* Drifting fills the boost meter (seconds of drift for a full one); a full meter is spent with the boost button. */
+export const BOOST = { fill: 2.4, time: 1.9 };
 /* Where a thing lying on the road is right now: some of them walk from side to side. */
 export const hazardX = (h, time) => (h.sway ? h.x + h.sway * Math.sin(time * h.rate + h.s) : h.x);
 const walled = (track, s) => { const q = ((s % track.len) + track.len) % track.len; return (track.walls || []).some(([a, b]) => (a <= b ? q >= a && q <= b : q >= a || q <= b)); };
@@ -60,7 +61,7 @@ export function createRace(track, entries, { difficulty = 'normal', laps = track
   const racers = entries.map((e, i) => ({
     index: i, id: e.id, kart: e.kart, bot: !!e.bot, stats: e.stats || KART_STATS[e.kart], look: e.look, name: e.name,
     s: track.start - 5 - Math.floor(i / 2) * 3.6 - (i % 2) * 1.6, x: (i % 2 ? 1 : -1) * 2.1, psi: 0, v: 0,
-    drift: 0, charge: 0, chain: 0, missed: false, boost: 0, spin: 0, safe: 0, item: null, itemWait: 0,
+    drift: 0, power: 0, boost: 0, spin: 0, safe: 0, item: null, itemWait: 0,
     yaw: 0, turnRate: 0, rough: 0, gasHeld: -1, prevTurbo: false, prevItem: false,
     lap: 1, place: i + 1, finished: null, lane: ((i * 0.618034) % 1) * 2 - 1,
     cut: null, cd: 0, es: 0, joss: 0, bumped: 0, hits: 0, lead: 0,
@@ -199,13 +200,15 @@ function useItem(race, r) {
 
 function hit(race, r, by, from = -1) {
   if (r.safe > 0 || r.spin > 0 || r.joss > 0 || r.finished !== null) return false;
-  r.spin = 1.15; r.safe = 2.6; r.v *= 0.35; r.boost = 0; r.drift = 0; r.charge = 0; r.chain = 0; r.hits += 1;
+  r.spin = 1.15; r.safe = 2.6; r.v *= 0.35; r.boost = 0; r.drift = 0; r.hits += 1; // the meter is kept
   emit(race, 'hit', r, { by, from }); return true;
 }
 
-function turbo(race, r) {
-  r.chain += 1; r.boost = Math.max(r.boost, 0.55 + r.chain * 0.25); r.charge = 0;
-  emit(race, 'boost', r, { level: r.chain });
+function fill(race, r, dt) {
+  if (race.mode && r.bot) dt /= 3; // rivals in the story collect slower: the meter is the player's to use
+  if (r.power >= 1) return;
+  r.power = Math.min(1, r.power + dt / BOOST.fill);
+  if (r.power > 1 - 1e-9) { r.power = 1; emit(race, 'full', r); }
 }
 
 function drive(race, r, input, dt) {
@@ -242,16 +245,13 @@ function drive(race, r, input, dt) {
     else r.v -= (r.v - top) * (rough ? 3 : 1.4) * dt;
   } else r.v *= Math.exp(-0.55 * dt);
 
-  // drift: hold to slide, release or tap turbo while the bar is in the zone
-  if (!r.drift && i.drift && Math.abs(i.steer) > 0.25 && r.v > 11) { r.drift = Math.sign(i.steer); r.charge = 0; r.chain = 0; r.missed = false; emit(race, 'drift', r); }
+  // drift: hold to slide, which fills the meter. A full meter waits until the boost button is pressed.
+  if (!r.drift && i.drift && Math.abs(i.steer) > 0.25 && r.v > 11) { r.drift = Math.sign(i.steer); emit(race, 'drift', r); }
   else if (r.drift) {
-    const inZone = r.charge >= DRIFT.zone && !r.missed && r.chain < DRIFT.chain;
-    if (!i.drift || r.v < 9 || spinning) { if (inZone && !spinning) turbo(race, r); r.drift = 0; r.charge = 0; r.chain = 0; }
-    else {
-      if (turboEdge && r.chain < DRIFT.chain && !r.missed) { if (inZone) turbo(race, r); else { r.missed = true; emit(race, 'miss', r); } }
-      else if (r.chain < DRIFT.chain) { r.charge += dt / DRIFT.time; if (r.charge > 1) { r.charge = 0; r.missed = false; } }
-    }
+    if (!i.drift || r.v < 9 || spinning) r.drift = 0;
+    else fill(race, r, dt);
   }
+  if (turboEdge && !spinning && r.power >= 1) { r.power = 0; r.boost = Math.max(r.boost, BOOST.time); emit(race, 'boost', r, { meter: true }); }
 
   // heading
   const bend = cut ? cut.sample(r.cd) : track.sample(r.s), grip = clamp(r.v / 9, -1, 1), lock = clamp(1.12 - Math.abs(r.v) / 190, 0.9, 1.1);
@@ -304,7 +304,7 @@ function drive(race, r, input, dt) {
   // something lying (or walking) on the road: it takes the speed and the drift away
   if (r.cut === null && r.joss <= 0 && r.rough <= 0 && r.spin <= 0) for (const h of race.hazards) {
     if (Math.abs(wrap(r.s - h.s, len)) > 1.3 || Math.abs(r.x - hazardX(h, race.time)) > 1.15) continue;
-    r.rough = 1.2; r.v *= 0.6; r.boost = 0; r.drift = 0; r.charge = 0; r.chain = 0;
+    r.rough = 1.2; r.v *= 0.6; r.boost = 0; r.drift = 0;
     emit(race, 'rough', r); break;
   }
 
@@ -385,7 +385,8 @@ export function botInput(race, r) {
   let steer = omega / r.stats.turn;
   if (r.drift) steer = (omega / r.stats.turn - r.drift * 0.52) / 0.52;
   else if (drift) steer = driftDir * Math.max(0.3, Math.abs(steer));
-  const turboNow = r.drift && r.charge > DRIFT.zone + 0.12 + (r.index % 3) * 0.08 && !r.prevTurbo;
+  // a full meter is best spent leaving a bend
+  const turboNow = r.power >= 1 && !r.prevTurbo && (!r.bot || Math.abs(ahead.k) < 0.022);
   let item = false;
   if (r.item) {
     r.itemWait += STEP;
@@ -396,7 +397,7 @@ export function botInput(race, r) {
     else if (r.itemWait > 1 && !r.prevItem && ((r.item === 'turbo' && Math.abs(ahead.k) < 0.02) || (r.item === 'bola' && target) || (r.item === 'ranjau' && chaser) || r.itemWait > 7)) item = true;
   } else r.itemWait = 0;
   const wait = race.thief && !race.over && r === player(race) && race.racers[race.thief.index].s < r.s - 1; // ran past the thief: let it come
-  return { steer: clamp(steer, -1, 1), gas: !wait, brake: false, drift, turbo: !!turboNow, item };
+  return { steer: clamp(steer, -1, 1), gas: !wait, brake: false, drift, turbo: turboNow, item };
 }
 
 function projectiles(race, dt) {
@@ -475,7 +476,7 @@ export function results(race) {
 }
 
 /* A whole race as plain data, so the screen can send it to the other devices. */
-const KEPT = ['bot', 's', 'x', 'psi', 'v', 'drift', 'charge', 'chain', 'missed', 'boost', 'spin', 'safe', 'item', 'yaw', 'turnRate', 'gasHeld', 'prevTurbo', 'prevItem', 'lap', 'place', 'finished', 'itemWait', 'cut', 'cd', 'es', 'joss', 'bumped', 'rough'];
+const KEPT = ['bot', 's', 'x', 'psi', 'v', 'drift', 'power', 'boost', 'spin', 'safe', 'item', 'yaw', 'turnRate', 'gasHeld', 'prevTurbo', 'prevItem', 'lap', 'place', 'finished', 'itemWait', 'cut', 'cd', 'es', 'joss', 'bumped', 'rough'];
 const short = (v) => (typeof v === 'number' ? Math.round(v * 1e4) / 1e4 : v);
 export const snapshot = (race) => ({
   t: race.time, done: race.done, next: race.nextId,

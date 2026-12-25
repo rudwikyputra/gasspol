@@ -113,9 +113,19 @@ export function createAccount({ base, storage, progress, fetch: send = (...a) =>
 
   return {
     status: () => status, name: () => look()?.name || '', signedIn: () => !!look(),
+    /** What the server has switched on: { login, voucher }. */
     async available() {
-      if (!base) return false;
-      try { const res = await call('/auth/config', 'GET', null, null); return res.ok && !!(await res.json()).login; } catch { return false; }
+      const off = { login: false, voucher: false };
+      if (!base) return off;
+      try { const res = await call('/auth/config', 'GET', null, null); if (!res.ok) return off; const on = await res.json(); return { login: !!on.login, voucher: !!on.voucher }; } catch { return off; }
+    },
+    /** { grants } for a good code, otherwise { why: 'salah' | 'banyak' | 'gagal' }. No login needed. */
+    async redeem(code) {
+      try {
+        const res = await call('/voucher', 'POST', { code }, null);
+        if (res.ok) return { grants: (await res.json()).grants };
+        return { why: res.status === 404 ? 'salah' : res.status === 429 ? 'banyak' : 'gagal' };
+      } catch { return { why: 'gagal' }; }
     },
     /** Leaves the game for Google's page; comes back to `back` with #masuk=... */
     async login(back) {

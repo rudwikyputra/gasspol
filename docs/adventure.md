@@ -12,7 +12,10 @@ Bengkel tempat Nara bekerja mau ditutup. Hanya hadiah juara piala keliling (pial
 4. `b4` Kelip, `gerobak`, `beku`: 8 balapan + bonus `bakso` di tengah + 1 duel (lawan Helm Hitam). Tur malam, ada yang menyabot mobil peserta.
 5. `b5` Nara, `kancil`, `jakarta`: 8 balapan + bonus `chase` di tengah + 1 duel final (`rangga`). Rangga ternyata ikut disabot; di akhir Si Helm Hitam muncul.
 
-Total 40 level. Balapan dalam satu bab boleh mampir ke lintasan bab sebelumnya (tidak boleh lintasan bab yang belum dibuka).
+6. `b6` Uta, `angkot`, `hutan` (musim 2): 4 balapan + bonus `chase` + 1 duel (Helm Hitam). Jejak busi ke rimba.
+7. `b7` Komo, `pinisi`, `teluk` (musim 2): 4 balapan + bonus `bakso` + 1 duel (Helm Hitam). Busi direbut kembali di pelabuhan.
+
+Total 52 level. Balapan dalam satu bab boleh mampir ke lintasan bab sebelumnya (tidak boleh lintasan bab yang belum dibuka).
 
 ## Data level (`web/js/adventure/chapters.js`, tanpa DOM)
 ```js
@@ -57,7 +60,7 @@ Level `time` otomatis gagal 20 detik setelah target lewat.
 
 ## Progres dan ekonomi (`web/js/adventure/progress.js`, `catalog.js`, murni)
 Dua mata uang saja: bintang (tidak pernah berkurang, membuka kunci) dan koin (dibelanjakan). Tidak ada uang asli.
-Awal permainan: hanya Nara dan Kancil. Multiplayer tetap bebas semua dengan stat standar. Di Adventure, pembalap dan kart ditentukan cerita (dipinjamkan walau belum dimiliki); modifikasi dan tampilan yang dimiliki tetap terpasang.
+Awal permainan: hanya Nara dan Kancil. Pembalap, mobil, dan map cerita terbuka gratis saat babnya terbuka, atau dibeli lebih awal pakai koin, atau dibuka pakai kode voucher (docs/voucher.md). Map yang tidak ada di `CATALOG.tracks` terbuka untuk semua. Map baru yang mau dikunci: satu baris di `CATALOG.tracks`. Multiplayer tetap bebas semua dengan stat standar. Di Adventure, pembalap dan kart ditentukan cerita (dipinjamkan walau belum dimiliki); modifikasi dan tampilan yang dimiliki tetap terpasang.
 
 `createProgress(storage)` dengan `storage = { get(key, fallback), set(key, value) }`, semua di key `'adventure'`:
 - `coins()`, `totalStars()`, `levelStars(levelId)`, `isOpen(levelId)` (level sebelumnya lulus), `nextLevel()`

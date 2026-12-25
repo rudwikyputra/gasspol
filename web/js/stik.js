@@ -3,7 +3,6 @@
 import { connect } from './net.js';
 import { touchPads, keepLandscape, goLandscape } from './controls.js';
 import { DRIVER_LIST, KART_LIST, ITEM_NAMES } from './roster.js';
-import { DRIFT } from './sim.js';
 
 const $ = (id) => document.getElementById(id);
 const store = {
@@ -89,7 +88,8 @@ function show(h) {
   $('news').textContent = h.done ? `Finis ke-${h.place}!` : h.time < 0 ? 'Siap-siap…' : h.spin ? 'Kena!' : h.joss ? 'EXTRAJOSS!' : '';
   const item = h.item ? names[h.item] : null, b = $('t-item');
   b.dataset.kind = h.item || ''; $('t-item-icon').textContent = item ? item[1] : ''; $('t-item-name').textContent = item ? item[0] : 'Kosong';
-  const m = $('meter'); m.hidden = !h.drift; if (h.drift) { m.firstElementChild.style.width = Math.min(100, h.charge * 100) + '%'; m.dataset.state = !h.ready ? 'off' : h.charge >= DRIFT.zone ? 'ready' : 'fill'; }
+  const m = $('meter'), full = h.power >= 1; m.hidden = h.done; m.firstElementChild.style.width = Math.round((h.power || 0) * 100) + '%'; m.dataset.state = full ? 'ready' : 'fill';
+  $('t-turbo').classList.toggle('full', full);
   if (h.spin && !spun) navigator.vibrate?.(250);
   else if (h.joss && !rushing) navigator.vibrate?.([60, 40, 60, 40, 160]);
   else if (h.item && h.item !== had) navigator.vibrate?.(40);

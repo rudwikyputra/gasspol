@@ -49,8 +49,7 @@ export class Stage {
     this.off[0] = damp(this.off[0], ax, 5, dt); this.off[1] = damp(this.off[1], ay, 5, dt); this.cam.setViewOffset(this.w, this.h, -this.off[0] * this.w, -this.off[1] * this.h, this.w, this.h); this.cam.updateProjectionMatrix(); this.cam.updateMatrixWorld();
     this.g.key.target.position.set(V === 'kart' ? .6 : -.1, .5, V === 'kart' ? .1 : 1.2);
   }
-  setOutdoors(v) { this.outdoors = !!v; this.g.outdoors(this.outdoors); }
-  render() { const pr = this.r.getPixelRatio(); if (this.q > 1 && !this.outdoors) this.g.reflect(this.cam, Math.round(this.w * pr / 2), Math.round(this.h * pr / 2)); else this.g.noReflect(); this.r.render(this.scene, this.cam); }
+  render() { const pr = this.r.getPixelRatio(); if (this.q > 1) this.g.reflect(this.cam, Math.round(this.w * pr / 2), Math.round(this.h * pr / 2)); else this.g.noReflect(); this.r.render(this.scene, this.cam); }
   setQuality(q) { this.q = q; const g = this.g; if (q < 2) g.noReflect(); if (q < 1) { g.sun.castShadow = false; g.sun.intensity = 1.6; for (const k in this.drivers) this.drivers[k].group.traverse((o) => { if (o.renderOrder > 0) o.visible = false; }); } }
   /** draws one avatar or kart picture into the lower left s x s pixels of the canvas */
   portrait(kind, id, s) {

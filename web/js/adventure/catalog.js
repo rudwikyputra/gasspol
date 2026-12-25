@@ -1,20 +1,23 @@
 // Everything Adventure can unlock or sell. `stars` = total stars needed, `price` = coins.
 // An id is unique only within its slot ('batik' and 'hitam' are both a paint and an outfit).
 
-/* Drivers and karts that are not part of the story or its shop: yours from the start, nothing to upgrade. */
-export const EXTRAS = { drivers: ['komo', 'uta'], karts: ['angkot', 'pinisi'] };
-
 const inSlot = (slot, items) => items.map((i) => ({ slot, stars: 0, ...i }));
 
 export const CATALOG = {
-  // `chapter`: the driver joins when that chapter opens, whatever the star total
+  // `chapter`: joins for free when that chapter opens; `stars`: or at that star total; `price`: or bought with coins
   drivers: [
     { id: 'nara', name: 'Nara', stars: 0 },
-    { id: 'guri', name: 'Guri', stars: 0, chapter: 'b2' },
-    { id: 'bimo', name: 'Bimo', stars: 0, chapter: 'b3' },
-    { id: 'kelip', name: 'Kelip', stars: 0, chapter: 'b4' },
-    { id: 'rangga', name: 'Rangga', stars: 45 },
-    { id: 'baut', name: 'Baut', stars: 75 },
+    { id: 'guri', name: 'Guri', stars: 0, chapter: 'b2', price: 1200 },
+    { id: 'bimo', name: 'Bimo', stars: 0, chapter: 'b3', price: 1200 },
+    { id: 'kelip', name: 'Kelip', stars: 0, chapter: 'b4', price: 1200 },
+    { id: 'rangga', name: 'Rangga', stars: 45, price: 1500 },
+    { id: 'baut', name: 'Baut', stars: 75, price: 2000 },
+    { id: 'uta', name: 'Uta', stars: 0, chapter: 'b6', price: 1500 },
+    { id: 'komo', name: 'Komo', stars: 0, chapter: 'b7', price: 1800 },
+  ],
+  // tracks that have to be opened; every track not listed here is open to everyone
+  tracks: [
+    { id: 'hutan', name: 'Hutan Kalimantan', chapter: 'b6', price: 800 },
   ],
   karts: inSlot('kart', [
     { id: 'kancil', name: 'Kancil', price: 0, about: 'Mobil pertama kamu. Lincah dan gampang diajak belok.' },
@@ -23,6 +26,8 @@ export const CATALOG = {
     { id: 'gerobak', name: 'Gerobak Turbo', price: 700, stars: 34, about: 'Tarikannya paling galak dari semua.' },
     { id: 'bajaj', name: 'Bajaj Roket', price: 1000, stars: 50, special: true, about: 'Belok seenaknya, cuma sopirnya yang tahu mau ke mana.' },
     { id: 'becak', name: 'Becak Turbo', price: 1300, stars: 70, special: true, about: 'Becak kok ngebut? Ya bisa dong.' },
+    { id: 'angkot', name: 'Angkot Ngebut', price: 900, chapter: 'b6', about: 'Trayek rimba. Klaksonnya lebih kencang dari mesinnya.' },
+    { id: 'pinisi', name: 'Pinisi', price: 1100, chapter: 'b7', about: 'Setengah kapal, setengah mobil, semuanya gaya.' },
   ]),
   // gains are totals at that level, not added on top of the level before
   mods: [
@@ -57,5 +62,10 @@ export const CATALOG = {
   ]),
 };
 
-/** Everything bought once with coins: karts and looks. Mods are per kart and separate. */
-export const GOODS = [...CATALOG.karts, ...CATALOG.paints, ...CATALOG.hats, ...CATALOG.outfits, ...CATALOG.glasses];
+/** Everything bought once with coins (or opened by a voucher): karts, looks, drivers, tracks. Mods are per kart and separate. */
+export const GOODS = [
+  ...CATALOG.karts, ...CATALOG.paints, ...CATALOG.hats, ...CATALOG.outfits, ...CATALOG.glasses,
+  // for these, stars open them for free and are no condition for buying
+  ...CATALOG.drivers.filter((d) => d.price).map(({ id, name, price }) => ({ slot: 'driver', id, name, price, stars: 0 })),
+  ...CATALOG.tracks.map(({ id, name, price }) => ({ slot: 'track', id, name, price, stars: 0 })),
+];

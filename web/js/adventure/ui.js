@@ -207,7 +207,7 @@ export function createAdventureUI(root, { onPlay, onClose, onShop } = {}) {
   const result = el('adv-result', `<div class="adv-card" role="dialog" aria-label="Hasil level"><div class="adv-score"><div class="adv-big"></div><h2></h2><p class="adv-why"></p><p class="adv-facts"></p><p class="adv-hint"></p></div><div class="adv-gain"></div>
     <div class="adv-acts"><button type="button" class="adv-to-map">Peta</button><button type="button" class="adv-retry">Ulangi</button><button type="button" class="adv-go">Level berikutnya</button></div></div>`, 'section');
   const R = (s) => result.querySelector(s);
-  const TYPE = { driver: 'Pembalap baru', kart: 'Mobil baru di toko', item: 'Barang baru di toko' };
+  const TYPE = { driver: 'Pembalap baru', kart: 'Mobil baru di toko', item: 'Barang baru di toko', track: 'Map baru', gift: 'Mobil baru di garasi' };
   let acts = {};
   const press = (name) => () => { if (screen !== 'result' || fresh()) return; const f = acts[name]; hide(); f?.(); };
   R('.adv-to-map').onclick = press('onMap'); R('.adv-retry').onclick = press('onRetry'); R('.adv-go').onclick = press('onNext');
@@ -229,7 +229,7 @@ export function createAdventureUI(root, { onPlay, onClose, onShop } = {}) {
     if (r.newStars > 0) { const s = el('adv-line star', STAR); s.append(span('adv-plus', `+${r.newStars}`), span('', 'bintang baru')); gain.append(s); }
     for (const u of r.unlocked || []) {
       const c = el('adv-new'), art = el('adv-art', GIFT);
-      if (DRIVER[u.id] || KART[u.id]) { const i = document.createElement('img'); i.alt = ''; i.src = `img/pick/${u.id}.webp`; art.replaceChildren(i); }
+      if (DRIVER[u.id] || KART[u.id] || u.type === 'track') { const i = document.createElement('img'); i.alt = ''; i.src = `img/${u.type === 'track' ? 'track' : 'pick'}/${u.id}.webp`; art.replaceChildren(i); }
       const t = el('adv-what'); t.append(span('', TYPE[u.type] || 'Kebuka'), el('', '', 'b')); t.lastChild.textContent = u.name;
       c.append(art, t); gain.append(c);
     }

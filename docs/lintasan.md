@@ -43,4 +43,3 @@ Gambar teaser di menu dibuat dengan `node tools/teasers.mjs <id>`.
 - `hazards: { kind, word, count, sway?, rate? }` di `track.js` menaruh benda di jalan (batu, batang kayu, bebek, dan lain-lain). Posisinya dihitung sendiri (`scatterHazards`), bentuknya ada di `web/js/hazards.js`; jenis baru ditambah di sana. `word` muncul di layar saat tertabrak. Mode Petualangan tidak memakainya. `sway` membuat bendanya berjalan bolak-balik.
 - `buildStreet(...)` (`web/js/street.js`) membangun jalan pasar di garis start. Rentangnya harus masuk `rules.walls` (`around(len, start, -52, 64)`).
 - `wetPatches(...)` (genangan di gambar aspal) dan `CLOUD_GLSL` (awan lukisan di langit) juga ada di `street.js`.
-- `web/img/pit-<id>.webp` (1600×900) jadi latar layar pilih pembalap untuk lintasan bergaya `sore`.

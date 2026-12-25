@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { handleAccount, Account, seal, open, MAX_BYTES } from '../cloudflare/akun.js';
+import { handleAccount, Account, seal, open, readVouchers, MAX_BYTES } from '../cloudflare/akun.js';
 
 const GAME = 'https://game.test', API = 'https://api.test';
 
@@ -50,9 +50,9 @@ const progress = (coins = 5) => ({ coins, stars: { a: 1 }, owned: ['kart:kancil'
 
 test('login stays off until the three secrets are set', async () => {
   const env = { ...makeEnv(), SESSION_SECRET: undefined };
-  assert.deepEqual(await (await call(env, '/auth/config')).json(), { login: false });
+  assert.deepEqual(await (await call(env, '/auth/config')).json(), { login: false, voucher: false });
   assert.equal((await handleAccount(new Request(`${API}/auth/start?back=${GAME}&challenge=${'a'.repeat(43)}`), env)).status, 503);
-  assert.deepEqual(await (await call(makeEnv(), '/auth/config')).json(), { login: true });
+  assert.deepEqual(await (await call(makeEnv(), '/auth/config')).json(), { login: true, voucher: false });
 });
 
 test('only our own pages: other origins and other places to return to are refused', async () => {
@@ -129,4 +129,22 @@ test('signed tokens expire and cannot be changed or used for something else', as
   assert.equal(await open(s, 'code', await seal(s, 'sesi', { id: 'a' }, 60)), null);
   assert.equal(await open('other'.repeat(8), 'sesi', await seal(s, 'sesi', { id: 'a' }, 60)), null);
   assert.equal(await open(s, 'sesi', 'junk'), null);
+});
+
+test('voucher codes live on the server: a good one tells what it opens, without any login', async () => {
+  const env = { ALLOWED_ORIGINS: GAME, ACCOUNTS: fakeAccounts(), VOUCHERS: 'WIK-LEBARAN=driver:uta, track:hutan; abc=semua\nSEMUANYA1=semua;broken;=kart:becak;KOSONG99=hat:x' };
+  assert.deepEqual(await (await call(env, '/auth/config')).json(), { login: false, voucher: true });
+  const good = await call(env, '/voucher', { method: 'POST', body: { code: ' wik lebaran ' } });
+  assert.deepEqual(await good.json(), { grants: ['driver:uta', 'track:hutan'] });
+  assert.equal((await call(env, '/voucher', { method: 'POST', body: { code: 'abc' } })).status, 404, 'too short to count');
+  assert.equal((await call(env, '/voucher', { method: 'POST', body: { code: 'salah-banget' } })).status, 404);
+  assert.equal((await call(env, '/voucher', { method: 'POST', body: { code: 'SEMUANYA1' }, origin: 'https://evil.test' })).status, 403);
+  assert.deepEqual([...readVouchers(env.VOUCHERS).keys()], ['WIKLEBARAN', 'SEMUANYA1']);
+});
+
+test('guessing is slowed down: ten tries, then wait, even with the right code', async () => {
+  const env = { ALLOWED_ORIGINS: GAME, ACCOUNTS: fakeAccounts(), VOUCHERS: 'BENAR123=semua' };
+  for (let i = 0; i < 10; i++) assert.equal((await call(env, '/voucher', { method: 'POST', body: { code: 'tebak' + i + 'xyz' } })).status, 404);
+  assert.equal((await call(env, '/voucher', { method: 'POST', body: { code: 'BENAR123' } })).status, 429);
+  assert.equal([...env.ACCOUNTS.all.values()][0].data.size, 0, 'nothing about the address is stored');
 });
