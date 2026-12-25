@@ -17,6 +17,8 @@ export const KART_STATS = {
   badai: { top: 27.4, accel: 1.2, turn: 1.6 },
   ombak: { top: 26.6, accel: 1.45, turn: 1.72 },
   gerobak: { top: 25.6, accel: 2.1, turn: 1.72 },
+  angkot: { top: 26.3, accel: 1.8, turn: 1.76 },
+  pinisi: { top: 27.1, accel: 1.35, turn: 1.78 },
   // shop specials (Adventure and free races only)
   bajaj: { top: 26.2, accel: 1.9, turn: 1.95 },
   becak: { top: 27.0, accel: 1.5, turn: 1.7 },

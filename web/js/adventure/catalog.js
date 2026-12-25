@@ -1,6 +1,9 @@
 // Everything Adventure can unlock or sell. `stars` = total stars needed, `price` = coins.
 // An id is unique only within its slot ('batik' and 'hitam' are both a paint and an outfit).
 
+/* Drivers and karts that are not part of the story or its shop: yours from the start, nothing to upgrade. */
+export const EXTRAS = { drivers: ['komo', 'uta'], karts: ['angkot', 'pinisi'] };
+
 const inSlot = (slot, items) => items.map((i) => ({ slot, stars: 0, ...i }));
 
 export const CATALOG = {

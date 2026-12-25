@@ -1,4 +1,4 @@
-// karts.js: four original karts. Layers with tint:'color' / 'accent' take the driver's colours. +Z is the nose.
+// karts.js: six original karts. Layers with tint:'color' / 'accent' take the driver's colours. +Z is the nose.
 import * as THREE from 'three';
 import { mesh, material, cap, ell, box, cyl, tor, line, cut, paint, wrap } from './sculpt.js';
 const { sin, cos, PI, abs, atan2, sqrt, max, min } = Math, both = (f) => [f(1), f(-1)], X = [0, 0, PI / 2], Z = [PI / 2, 0, 0];
@@ -65,8 +65,44 @@ function awning(q) { // striped canopy with a scalloped valance
     out.push(box(b, [x, 1.5 + .05 * cos(x * 3), z + .32], [h, .014, .36], .01, q ? '#fff4dd' : W, { rot: [.2, 0, 0], k: .012 }), box(b, [x, 1.5 + .05 * cos(x * 3), z - .32], [h, .014, .36], .01, q ? '#fff4dd' : W, { rot: [-.12, 0, 0], k: .012 }), ell(b, [x, 1.425 + .05 * cos(x * 3), z + .675], [h, .06, .012], q ? '#fff4dd' : W, { k: .02 }), ell(b, [x, 1.455 + .05 * cos(x * 3), z - .675], [h, .06, .012], q ? '#fff4dd' : W, { k: .02 })); } return out; }
 
 export { tyre, rim, wheels, steerer, seat, tip, flat }; // shared bits for the shop karts in karts-special.js
+// ---- ANGKOT: the city minibus with its roof sawn off, a destination box and a speaker up the back
+const AK = [box(b, [0, .29, -.08], [.36, .145, .55], .08, W, { k: .05 }), box(b, [0, .34, .56], [.33, .17, .2], .09, W, { k: .08, rot: [-.12, 0, 0] }), box(b, [0, .5, -.66], [.34, .14, .07], .05, W, { k: .05 }), both((s) => box(b, [s * .32, .48, -.34], [.045, .1, .24], .035, W, { k: .04 })),
+  cut(box(b, [0, .66, -.13], [.27, .33, .39], .1, DK, { k: .03 })), both((s) => [cut(cyl(b, [s * .46, .2, .52], .265, .13, .03, DK, { rot: X, k: .02 })), cut(cyl(b, [s * .46, .23, -.48], .295, .14, .03, DK, { rot: X, k: .02 }))]), flat(.12)];
+const akBand = (x, y, z) => max(abs(y - .315) - .03, .2 - max(abs(x), z - .6));
+const angkot = () => ({ anchors: { seat: [0, .37, -.22], wheel: [0, .66, .12], wheelR: .12, tilt: .5, pedals: [.12, .29, .46] }, track: [.43, .2, .52, .45, .23, -.48], layers: [
+  { mat: 'paintjob', tint: 'color', cell: .013, prims: AK },
+  { mat: 'paintjob', tint: 'accent', cell: .0105, prims: [wrap(b, AK, akBand, W), box(b, [0, .5, .63], [.31, .014, .05], .01, W, { rot: [-.12, 0, 0] })] },
+  { mat: 'gloss', cell: .0095, prims: [box(b, [0, 1.56, -.62], [.17, .085, .06], .03, '#ffd23f'), [-.09, -.03, .03, .09].map((x) => paint(box(b, [x, 1.56, -.56], [.018, .036, .02], .004, '#22303c'), .004)), box(b, [0, .36, .765], [.15, .06, .018], .012, '#2a2f3a'), [-2, -1, 0, 1, 2].map((i) => box(b, [i * .052, .36, .782], [.008, .045, .008], .004, CH))] },
+  { mat: 'metal', cell: .0105, prims: [both((s) => [line(b, [[s * .3, .5, .34], [s * .33, .92, .27], [s * .33, 1.02, .2]], .018, .015, CH), line(b, [[s * .3, .52, -.66], [s * .31, 1.3, -.67], [s * .24, 1.47, -.63]], .022, .022, CH), line(b, [[s * .39, .2, .44], [s * .39, .18, -.34]], .022, .022, CH), tor(b, [s * .24, .4, .765], .065, .014, CH, { rot: [PI / 2 - .1, 0, 0] }), line(b, [[s * .2, .24, -.66], [s * .22, .24, -.78], [s * .22, .3, -.86]], .03, .036, CH), tip([s * .22, .3, -.86], [0, .06, -.07], .036)]),
+    line(b, [[-.33, 1.02, .2], [0, 1.05, .22], [.33, 1.02, .2]], .015, .015, CH), line(b, [[-.24, 1.47, -.63], [0, 1.49, -.63], [.24, 1.47, -.63]], .022, .022, CH), line(b, [[-.38, .22, .76], [0, .2, .83], [.38, .22, .76]], .028, .028, CH)] },
+  { mat: 'glow', cell: .009, noOcc: 1, prims: [both((s) => ell(b, [s * .24, .4, .768], [.058, .058, .03], '#fff0c4'))] },
+  { mat: 'glow', cell: .009, noOcc: 1, prims: [both((s) => ell(b, [s * .29, .5, -.735], [.05, .034, .02], '#ff3b2a'))] },
+  { mat: 'gloss', m: { transparent: true, opacity: .26, roughness: .03, side: THREE.DoubleSide, rim: .8 }, cast: 0, geom: () => screen(.3, .31, .55, 1.0, .35, .22, .07) },
+  seat('#3a3f55', .26, -.22, .22), axle(.52, -.48, .38, .4, .2, .23), ...steerer('#22252b'), ...wheels(.2, .08, .23, .1, 6, '#f2ead8', CH, 1)] });
+
+// ---- PINISI: a little wooden schooner on wheels, two sails behind the driver
+const PN = [ell(b, [0, .29, .0], [.34, .17, .74], W, { k: .06 }), cap(b, [0, .31, .45], [0, .47, 1.02], .17, .045, W, { k: .14 }), box(b, [0, .38, -.55], [.3, .14, .2], .07, W, { k: .1 }),
+  cut(ell(b, [0, .6, -.1], [.25, .32, .46], DK, { k: .03 })), both((s) => [cut(cyl(b, [s * .5, .19, .52], .25, .15, .03, DK, { rot: X, k: .02 })), cut(cyl(b, [s * .5, .22, -.52], .28, .15, .03, DK, { rot: X, k: .02 }))]), flat(.13)];
+const pnBand = (x, y, z) => max(abs(y - .355 - .07 * max(0, z - .4)) - .024, .15 - max(abs(x), z - .5));
+const sail = (x0, z0, y0, y1, len, c) => { // a billowing cloth from a mast, swept toward the stern
+  const o = box(b, [x0, (y0 + y1) / 2, z0 - len / 2], [.2, (y1 - y0) / 2, len / 2], .01, c).f;
+  return { ...box(b, [x0, (y0 + y1) / 2, z0 - len / 2], [.09, (y1 - y0) / 2 + .02, len / 2 + .02], .01, c), f: (x, y, z) => { const u = (z0 - z) / len, bow = .07 * sin(PI * Math.min(1, Math.max(0, u))), top = y1 - u * (y1 - y0) * .72; return max(abs(x - x0 - bow) - .009, y - top, y0 - y, z - z0, z0 - len - z, o(x, y, z) - .2); } }; };
+const pinisi = () => ({ anchors: { seat: [0, .36, -.18], wheel: [0, .65, .16], wheelR: .12, tilt: .5, pedals: [.11, .29, .5] }, track: [.44, .19, .52, .46, .22, -.52], layers: [
+  { mat: 'paintjob', tint: 'color', cell: .013, prims: PN },
+  { mat: 'paintjob', tint: 'accent', cell: .0105, prims: [wrap(b, PN, pnBand, W), box(b, [0, 1.79, -.66], [.008, .055, .11], .006, W)] },
+  { mat: 'wood', cell: .0105, prims: [both((s) => line(b, [[s * .27, .43, .35], [s * .24, .46, -.1], [s * .27, .5, -.62]], .026, .026, '#a8683a')), cap(b, [0, .46, .95], [0, .62, 1.3], .026, .014, '#96592f'), cap(b, [0, .4, -.52], [0, 1.76, -.55], .026, .016, '#96592f'), cap(b, [0, .4, -.74], [0, 1.42, -.78], .02, .012, '#96592f'), box(b, [0, .53, -.72], [.24, .02, .06], .012, '#b57543')] },
+  { mat: 'cloth', cell: .0095, m: { rim: .25, side: THREE.DoubleSide }, prims: [sail(0, -.57, .86, 1.72, .46, '#fdf3df'), sail(0, -.8, .66, 1.36, .34, '#f6e6c8'), [1.0, 1.22].map((y) => paint(box(b, [0, y, -.75], [.2, .022, .24], .002, '#d8452f'), .004))] },
+  { mat: 'metal', cell: .0105, prims: [both((s) => [tor(b, [s * .16, .39, .78], .056, .013, CH, { rot: [PI / 2 - .1, s * .35, 0] }), line(b, [[s * .2, .24, -.68], [s * .24, .25, -.8], [s * .25, .32, -.9]], .032, .04, CH), tip([s * .25, .32, -.9], [0, .06, -.08], .04), line(b, [[s * .3, .24, .3], [s * .37, .2, .05], [s * .37, .2, -.3]], .02, .02, CH)])] },
+  { mat: 'glow', cell: .009, noOcc: 1, prims: [both((s) => ell(b, [s * .162, .39, .782], [.05, .05, .026], '#ffe6ad'))] },
+  seat('#7d2631', .25, -.18, .21), axle(.52, -.52, .39, .41, .19, .22), ...steerer('#3b1f1a', '#e2b44e'), ...wheels(.19, .082, .22, .1, 8, '#f6f1e6', '#e2b44e')] });
+/** a curved windscreen: half widths and heights at its foot and top */
+function screen(w0, w1, y0, y1, z0, z1, bow) {
+  const g = new THREE.PlaneGeometry(1, 1, 10, 4), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const u = p.getX(i) * 2, v = p.getY(i) + .5; p.setXYZ(i, u * (w0 + (w1 - w0) * v), y0 + (y1 - y0) * v, z0 + (z1 - z0) * v + bow * (1 - u * u)); }
+  g.computeVertexNormals(); g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(p.count * 3).fill(.85), 3)); return g; }
+
 export const KARTS = [
   { id: 'kancil', name: 'Kancil', make: kancil }, { id: 'badai', name: 'Badai', make: badai }, { id: 'ombak', name: 'Ombak', make: ombak }, { id: 'gerobak', name: 'Gerobak Turbo', make: gerobak },
+  { id: 'angkot', name: 'Angkot Ngebut', make: angkot }, { id: 'pinisi', name: 'Pinisi', make: pinisi },
 ];
 
 export class Kart {
